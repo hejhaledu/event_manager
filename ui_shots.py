@@ -19,9 +19,9 @@ with sync_playwright() as p:
         tag = f"{w}x{h}"; mobile = w < 760
         ctx = br.new_context(viewport={"width": w, "height": h}, has_touch=mobile, is_mobile=mobile)
         pg = ctx.new_page()
-        pg.on("console", lambda m, tag=tag: errors.append(f"{tag} console: {m.text}") if m.type == "error" else None)
+        pg.on("console", lambda m, tag=tag: errors.append(f"{tag} console: {m.text}") if m.type == "error" and "401" not in m.text else None)
         pg.on("pageerror", lambda e, tag=tag: errors.append(f"{tag} pageerror: {e}"))
-        pg.goto("http://localhost:8787/"); pg.wait_for_selector(".member")
+        pg.goto("http://localhost:8787/"); pg.wait_for_selector("#code"); pg.fill("#code", codes["admin"]); pg.wait_for_selector(".member")
         pg.wait_for_timeout(150)
         pg.screenshot(path=f"{OUT}/admin_projects_{tag}.png", full_page=True); check(pg, f"admin projekty {tag}")
         if w in (1280, 390):

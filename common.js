@@ -68,6 +68,7 @@ async function api(method, path, body, opt) {
     }
     const ms = Math.round(performance.now() - t0);
     if (res.status >= 500 && attempt < retries) { Log.add("api", `${method} ${path} → ${res.status}, opakuji`, true); await sleep(600 * (attempt + 1)); continue; }
+    if (res.status === 401 && window.onAuthLost && !/\/(login|setup|me)$/.test(path)) setTimeout(() => window.onAuthLost(), 0);
     if (!res.ok) { Log.add("api", `${method} ${path} → ${res.status} ${(data && data.error) || ""} (${ms} ms)`, res.status >= 500); throw new ApiError(res.status, data); }
     Log.add("api", `${method} ${path} → ${res.status} (${ms} ms)`);
     return data;

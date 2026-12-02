@@ -97,6 +97,10 @@
   .task:hover .meta:not(.show){display:flex;position:absolute;left:76px;right:44px;top:calc(100% - 6px);z-index:6;background:var(--card-2);border:1px solid var(--line-2);border-radius:var(--r-s);padding:8px;margin-top:0;box-shadow:0 12px 28px rgba(0,0,0,.45)}
   .bhead .title:hover{color:var(--accent)}
 }
+.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.login .card{width:min(420px,100%);text-align:center;padding:32px 24px}
+.login .brand{align-items:center;margin-bottom:24px}
+.code-in{font-size:32px!important;letter-spacing:.5em;text-align:center;font-weight:700;padding-left:calc(12px + .5em)!important;height:64px}
 .footlink{background:none;border:0;color:var(--faint);font-size:12px;cursor:pointer;text-decoration:underline;padding:8px}
 </style>
 </head>
@@ -173,7 +177,7 @@ function shell(content) {
       ${S.isAdmin ? `<button class="btn primary hide-phone" id="pubAll" ${anyDirty && !S.sync ? "" : "disabled"}>Publikovat vše</button>` : ""}
     </div></header>
     <main class="wrap">${content}</main>
-    <footer class="foot">EventManager, created by Martin Hejhal, 2026, v${VERSION}${S.isAdmin ? "" : `<br><button class="footlink" id="footLog">Log</button>`}</footer>
+    <footer class="foot">EventManager, created by Martin Hejhal, 2026, v${VERSION}${S.isAdmin ? "" : `<br><button class="footlink" id="footLog">Účet a log</button>`}</footer>
     <nav class="tabs">${tabs().map(([k, l, ic]) => `<button data-nav="${k}" class="${S.view === k ? "on" : ""}">${ic}<span>${l}</span></button>`).join("")}</nav>`;
 }
 
@@ -219,7 +223,8 @@ function go(view, pid) {
 function bindCommon() {
   $$("[data-nav]").forEach((b) => (b.onclick = () => go(b.dataset.nav)));
   if ($("#pubAll")) $("#pubAll").onclick = publishAll;
-  if ($("#footLog")) $("#footLog").onclick = () => modal(`<h2>Log</h2>${logCard()}<div class="row end" style="margin-top:16px"><button class="btn" data-close>Zavřít</button></div>`, (m) => Log.render($("[data-log]", m)));
+  if ($("#footLog")) $("#footLog").onclick = () => modal(`<h2>Účet</h2><p class="small muted">Přihlášen(a): <b>${esc(S.me.display_name)}</b> · vedoucí projektu</p>
+    <div class="row" style="margin:16px 0"><button class="btn danger" data-logout>${ICON.logout}Odhlásit</button><button class="btn" data-close>Zavřít</button></div>${logCard()}`, (m) => Log.render($("[data-log]", m)));
 }
 async function publishAll() {
   S.sync = { c: "busy", t: "Publikuji" }; render();
@@ -322,7 +327,7 @@ function teamCard() {
       ${editable ? `<div class="ctl">
         <label class="switch"><input type="checkbox" data-team="${m.user_id}" ${m.is_team_member ? "checked" : ""}><span class="sl"></span>Člen týmu</label>
         ${S.isAdmin ? `<div class="seg" data-lvl="${m.user_id}">${[["", "Není vedoucí"], ["read", "Čtení"], ["edit", "Editace"], ["full", "Plná"]].map(([k, l]) =>
-          `<button data-v="${k}" class="${(m.manager_level || "") === k ? "on" : ""}" ${k && !u.email ? 'disabled title="Vedoucí potřebuje e-mail"' : ""}>${l}</button>`).join("")}</div>`
+          `<button data-v="${k}" class="${(m.manager_level || "") === k ? "on" : ""}">${l}</button>`).join("")}</div>`
           : (m.manager_level ? `<span class="tag">Vedoucí: ${LV[m.manager_level]}</span>` : "")}
         ${!m.manager_level || S.isAdmin ? `<button class="btn small danger" data-remove="${m.user_id}">Odebrat</button>` : ""}
       </div>` : (m.manager_level ? `<div class="ctl"><span class="tag">Vedoucí: ${LV[m.manager_level]}</span></div>` : "")}</div>
@@ -333,19 +338,17 @@ function teamCard() {
       <div class="results" id="addResults"></div>`;
     if (S.isAdmin) h += S.open.newPerson
       ? `<div class="pedit stack"><h3>Nový člověk</h3>
-          <div class="grid2"><label class="field"><span>Jméno nebo přezdívka</span><input id="npName" maxlength="120"></label>
-            <label class="field"><span>E-mail (jen pro vedoucí)</span><input id="npEmail" type="email" inputmode="email" autocomplete="off"></label></div>
+          <label class="field"><span>Jméno nebo přezdívka</span><input id="npName" maxlength="120"></label>
           <div class="row end"><button class="btn" id="npCancel">Zrušit</button><button class="btn primary" id="npAdd">Založit a přidat do týmu</button></div></div>`
       : `<div class="row" style="margin-top:12px"><button class="btn" id="npOpen">+ Nový člověk</button></div>`;
-    if (S.isAdmin) h += `<p class="tiny faint" style="margin:12px 0 0">Vedoucím lze nastavit jen člověka s e-mailem. E-mail musí být povolený i v Cloudflare Access.</p>`;
+    if (S.isAdmin) h += `<p class="tiny faint" style="margin:12px 0 0">Vedoucí se do Adminu přihlašuje stejným kódem jako do Team.</p>`;
   }
   return h + `</div>`;
 }
 function personEditor(u) {
   if (!u.id) return "";
   return `<div class="pedit stack" data-pedit="${u.id}">
-    <div class="grid2"><label class="field"><span>Jméno</span><input data-f="name" value="${esc(u.display_name)}" maxlength="120"></label>
-      <label class="field"><span>E-mail</span><input data-f="email" type="email" value="${esc(u.email || "")}"></label></div>
+    <label class="field"><span>Jméno</span><input data-f="name" value="${esc(u.display_name)}" maxlength="120"></label>
     <div class="row"><label class="switch"><input type="checkbox" data-f="active" ${u.active ? "checked" : ""} ${u.id === S.me.id ? "disabled" : ""}><span class="sl"></span>Aktivní</label>
       <label class="switch"><input type="checkbox" data-f="admin" ${u.is_admin ? "checked" : ""} ${u.id === S.me.id ? "disabled" : ""}><span class="sl"></span>Správce</label></div>
     <div class="row"><button class="btn danger" data-pcode="${u.id}">Nový kód</button><div style="flex:1"></div>
@@ -405,7 +408,7 @@ function bindProjects() {
     $("#npAdd").onclick = async () => {
       const name = $("#npName").value.trim(); if (!name) { $("#npName").focus(); return; }
       try {
-        const r = await api("POST", "/api/v1/admin/users", { display_name: name, email: $("#npEmail").value.trim() || null });
+        const r = await api("POST", "/api/v1/admin/users", { display_name: name });
         await loadUsers();
         await mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: r.user.id, is_team_member: true }) });
         S.open.newPerson = false; render();
@@ -419,7 +422,7 @@ function bindProjects() {
   $$("[data-psave]").forEach((b) => (b.onclick = async () => {
     const id = b.dataset.psave; const box = $(`[data-pedit="${id}"]`);
     try {
-      await api("PATCH", "/api/v1/admin/users/" + id, { display_name: $("[data-f=name]", box).value, email: $("[data-f=email]", box).value.trim() || null,
+      await api("PATCH", "/api/v1/admin/users/" + id, { display_name: $("[data-f=name]", box).value,
         active: $("[data-f=active]", box).checked, is_admin: $("[data-f=admin]", box).checked });
       S.open.person[id] = false; await Promise.all([loadUsers(), loadProject()]); render(); toast("Uloženo", "ok");
     } catch (e) { toast(e.message, "err"); }
@@ -707,10 +710,10 @@ async function importFlow() {
 // ---------------------------------------------------------------- nastavení (jen správce)
 function viewSettings() {
   return `<div class="card"><h2>Nastavení</h2>
-    <p class="small muted" style="margin:8px 0 0">Přihlášen(a): <b>${esc(S.me.display_name)}</b> (${esc(S.me.email || "")}) · správce</p>
+    <p class="small muted" style="margin:8px 0 0">Přihlášen(a): <b>${esc(S.me.display_name)}</b> · správce · váš kód <span class="code">${esc(S.me.access_code || "")}</span></p>
     <div class="row" style="margin-top:16px">
       <button class="btn" id="impProj2" ${S.projects.length >= S.limit ? "disabled" : ""}>Import projektu z JSON</button>
-      <a class="btn" href="/cdn-cgi/access/logout">${ICON.logout}Odhlásit</a></div>
+      <button class="btn" data-logout>${ICON.logout}Odhlásit</button></div>
   </div>
   <div class="card"><h3>O aplikaci</h3>
     <p class="small muted" style="margin:8px 0 0">Admin v${VERSION} · server v${esc(S.serverVersion || "?")}. Změny v projektech vidí tým až po publikaci. Reakce týmu (akceptace, splnění, problém) se ukládají hned.</p></div>
@@ -720,6 +723,11 @@ function bindSettings() {
   Log.render($("[data-log]"));
   if ($("#impProj2")) $("#impProj2").onclick = importFlow;
 }
+async function logout() {
+  try { await api("POST", "/api/v1/admin/logout", {}, { retries: 0 }); } catch (e) {}
+  location.hash = ""; location.reload();
+}
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-logout]")) logout(); });
 
 // ---------------------------------------------------------------- start
 function route() {
@@ -728,31 +736,89 @@ function route() {
   if (h === "#/settings" && S.isAdmin) return go("settings");
   go("projects");
 }
+function loginShell(inner) {
+  document.body.classList.remove("has-tabs");
+  $("#app").innerHTML = `<div class="login"><div class="card">
+    <div class="brand"><span class="n">EVENT MANAGER</span></div>${inner}
+    <p class="small" id="lmsg" style="color:var(--red);min-height:20px;margin:12px 0 0"></p>
+    <button class="btn ghost small" id="showLog" style="margin-top:8px">Log</button>
+    <div id="loginLog" class="hidden" style="margin-top:12px;text-align:left">${logCard()}</div>
+    <div class="tiny faint" style="margin-top:16px">EventManager Admin, created by Martin Hejhal, 2026, v${VERSION}</div></div></div>`;
+  Log.render($("[data-log]"));
+  $("#showLog").onclick = () => $("#loginLog").classList.toggle("hidden");
+}
+function renderLogin(msg) {
+  loginShell(`<h2 style="font-size:19px">Přihlášení do Adminu</h2>
+    <p class="muted small" style="margin:8px 0 16px">Zadejte svůj čtyřmístný kód (stejný jako do Team).</p>
+    <input class="code-in" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]*" aria-label="Kód">
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="go" style="flex:1">Přihlásit</button></div>`);
+  if (msg) $("#lmsg").textContent = msg;
+  const inp = $("#code");
+  const go = async () => {
+    const code = inp.value.replace(/\D/g, "");
+    if (code.length !== 4) { $("#lmsg").textContent = "Kód má čtyři číslice."; return; }
+    $("#go").disabled = true;
+    try { await api("POST", "/api/v1/admin/login", { code }, { retries: 1 }); Log.add("login", "přihlášen"); await startApp(); }
+    catch (e) { $("#lmsg").textContent = e.message; inp.value = ""; inp.focus(); const b = $("#go"); if (b) b.disabled = false; }
+  };
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 4); if (inp.value.length === 4) go(); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  $("#go").onclick = go;
+  setTimeout(() => inp.focus(), 50);
+}
+function renderSetup() {
+  loginShell(`<h2 style="font-size:19px">První nastavení</h2>
+    <p class="muted small" style="margin:8px 0 16px">Aplikace zatím nemá správce. Zadejte své jméno – založíte se jako hlavní správce a dostanete svůj kód.</p>
+    <input id="sName" placeholder="Jméno" maxlength="120" aria-label="Jméno">
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="sGo" style="flex:1">Založit správce</button></div>`);
+  const go = async () => {
+    const name = $("#sName").value.trim(); if (!name) { $("#sName").focus(); return; }
+    $("#sGo").disabled = true;
+    try {
+      const r = await api("POST", "/api/v1/admin/setup", { display_name: name }, { retries: 0 });
+      loginShell(`<h2 style="font-size:19px">Hotovo</h2><p class="muted small" style="margin:8px 0 16px">Váš kód pro Admin i Team:</p>
+        <div class="code" style="font-size:40px">${esc(r.access_code)}</div>
+        <p class="small muted" style="margin:16px 0 0">Zapište si ho. Najdete ho i v Nastavení.</p>
+        <div class="row" style="margin-top:16px"><button class="btn primary" id="sCont" style="flex:1">Pokračovat</button></div>`);
+      $("#sCont").onclick = () => startApp();
+    } catch (e) { $("#lmsg").textContent = e.message; $("#sGo").disabled = false; }
+  };
+  $("#sGo").onclick = go;
+  $("#sName").onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+window.onAuthLost = () => { if (S.me) { S.me = null; renderLogin("Přihlášení skončilo. Zadejte kód znovu."); } };
+let routeBound = false;
+async function startApp() {
+  const r = await api("GET", "/api/v1/admin/me", undefined, { retries: 1 });
+  S.me = r.user; S.isAdmin = r.is_admin; S.serverVersion = r.version;
+  await loadProjects();
+  try { const p = localStorage.getItem(PREFIX + "pid"); if (p && S.projects.some((x) => x.id === p)) S.pid = p; } catch (e) {}
+  if (S.isAdmin) { try { await loadUsers(); } catch (e) { Log.add("lidé", e.message, true); } }
+  if (!routeBound) { window.addEventListener("hashchange", route); routeBound = true; }
+  route();
+}
 (async () => {
   Boot.start();
   try {
+    let state = "app";
     await Boot.run("přihlášení", async () => {
-      try { const r = await api("GET", "/api/v1/admin/me", undefined, { retries: 1 }); S.me = r.user; S.isAdmin = r.is_admin; S.serverVersion = r.version; }
+      try { await api("GET", "/api/v1/admin/me", undefined, { retries: 1 }); }
       catch (e) {
-        if (e.status === 403 || e.status === 401) {
-          Boot.done();
-          $("#app").innerHTML = `<div class="wrap" style="max-width:520px;padding-top:15vh"><div class="card"><h2>Přístup odepřen</h2>
-            <p class="muted">${esc(e.message)}</p><p class="small muted">Požádejte správce, aby vám v Event Manageru nastavil roli, nebo se odhlaste a přihlaste jiným e-mailem.</p>
-            <div class="row" style="margin-top:16px"><a class="btn" href="/cdn-cgi/access/logout">Odhlásit</a><button class="btn" onclick="location.reload()">Zkusit znovu</button></div></div>
-            ${logCard()}</div>`;
-          Log.render($("[data-log]"));
-          throw Object.assign(new Error("denied"), { denied: true });
-        }
-        throw e;
+        if (e.status === 401 || e.status === 403) {
+          const st = await api("GET", "/api/v1/admin/setup-status", undefined, { retries: 1 });
+          state = st.needs_setup ? "setup" : "login";
+          if (e.status === 403) state = "denied:" + e.message;
+        } else throw e;
       }
     }, true);
-    await Boot.run("projekty", loadProjects, true);
-    await Boot.run("předvolby", () => { try { const p = localStorage.getItem(PREFIX + "pid"); if (p && S.projects.some((x) => x.id === p)) S.pid = p; } catch (e) {} });
-    await Boot.run("lidé", () => (S.isAdmin ? loadUsers() : null));
-    await Boot.run("vykreslení", route, true);
-    window.addEventListener("hashchange", route);
+    await Boot.run("vykreslení", async () => {
+      if (state === "setup") renderSetup();
+      else if (state === "login") renderLogin();
+      else if (state.startsWith("denied:")) { await api("POST", "/api/v1/admin/logout", {}, { retries: 0 }).catch(() => {}); renderLogin(state.slice(7)); }
+      else await startApp();
+    }, true);
     Boot.done();
-  } catch (e) { if (!e.denied) Boot.fail(e); }
+  } catch (e) { Boot.fail(e); }
 })();
 </script>
 </body>

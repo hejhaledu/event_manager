@@ -11,10 +11,6 @@ function serve(port, e, inject) {
     const chunks = []; for await (const c of req) chunks.push(c);
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
-    if (inject) {
-      const who = (req.headers["x-test-email"]) || (req.headers.cookie || "").match(/testemail=([^;]+)/)?.[1] || EMAIL;
-      headers.set("cf-access-jwt-assertion", await env.jwt(decodeURIComponent(who)));
-    }
     const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks);
     const r = await worker.fetch(new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers, body }), e);
     const out = {}; r.headers.forEach((v, k) => (out[k] = v));
@@ -28,9 +24,8 @@ serve(8788, env.teamEnv, false);
 // demo data
 if (process.env.SEED !== "0") {
   const { admin } = clients(worker, env);
-  const A = admin(EMAIL);
-  const me = (await A.get("/me")).data.user;
-  await A.patch("/users/" + me.id, { display_name: "Martin Hejhal" });
+  const A = admin(null);
+  const adminCode = (await A.post("/setup", { display_name: "Martin Hejhal" })).data.access_code;
   const ppl = {};
   for (const [n, e] of [["Lucie", "lucie@example.cz"], ["Dana", "dana@example.cz"], ["Pavel"], ["Jana"], ["Eva"], ["Petr"], ["Tereza"], ["Ondřej"], ["Klára"], ["Tomáš"], ["Bára"]])
     ppl[n] = (await A.post("/users", { display_name: n, email: e })).data.user;
@@ -73,6 +68,6 @@ if (process.env.SEED !== "0") {
   nb2(await A.put(`/blocks/${pb}/members`, { base: b, user_ids: [ppl.Pavel.id, ppl.Eva.id] }));
   nb2(await A.post(`/blocks/${pb}/tasks`, { base: b, content: "Nabít notebooky a připravit 8 sad Arduino Nano", user_ids: [ppl.Pavel.id, ppl.Eva.id], due_at: "2027-01-15T07:45" }));
   await A.post(`/projects/${p2}/publish`);
-  console.log(JSON.stringify({ pavel: ppl.Pavel.access_code, jana: ppl.Jana.access_code, tereza: ppl.Tereza.access_code, pid }));
+  console.log(JSON.stringify({ admin: adminCode, lucie: ppl.Lucie.access_code, pavel: ppl.Pavel.access_code, jana: ppl.Jana.access_code, tereza: ppl.Tereza.access_code, pid }));
 }
 console.log("ready");

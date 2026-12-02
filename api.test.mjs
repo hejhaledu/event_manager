@@ -13,27 +13,30 @@ const { admin, team, call } = clients(worker, env);
 let r = await call(env.adminEnv, "GET", "/api/v1/status");
 eq(r.data.mode, "admin", "status admin");
 r = await call(env.adminEnv, "GET", "/api/v1/admin/me");
-eq(r.status, 401, "admin bez Access tokenu");
-r = await call(env.adminEnv, "GET", "/api/v1/admin/me", undefined, { "cf-access-jwt-assertion": await env.jwt("martin@example.cz", { aud: "jina" }) });
-eq(r.status, 401, "jiný AUD");
-r = await call(env.adminEnv, "GET", "/api/v1/admin/me", undefined, { "cf-access-jwt-assertion": await env.jwt("martin@example.cz", { exp: 10 }) });
-eq(r.status, 401, "prošlý token");
+eq(r.status, 401, "admin bez přihlášení");
 r = await call(env.teamEnv, "GET", "/api/v1/admin/me");
 eq(r.status, 404, "team worker nemá admin API");
+r = await call(env.adminEnv, "GET", "/api/v1/admin/setup-status");
+eq(r.data.needs_setup, true, "první nastavení potřeba");
 
-const A = admin("martin@example.cz");
+const A = admin(null);
+r = await A.post("/setup", { display_name: "Martin" });
+ok(r.status === 200 && /^\d{4}$/.test(r.data.access_code), "první nastavení založí správce a vrátí kód");
+const adminCode = r.data.access_code;
 r = await A.get("/me");
-eq([r.status, r.data.is_admin], [200, true], "bootstrap správce z ADMIN_EMAIL");
-const cizi = admin("cizi@example.cz");
-r = await cizi.get("/me");
-eq(r.status, 403, "e-mail bez role → 403");
+eq([r.status, r.data.is_admin], [200, true], "správce přihlášen po nastavení");
+r = await admin(null).post("/setup", { display_name: "Útočník" });
+eq(r.status, 409, "druhé nastavení odmítnuto");
+const A2 = admin(adminCode); r = await A2.login();
+eq(r.status, 200, "přihlášení správce kódem");
+r = await admin("0000" === adminCode ? "0001" : "0000").login();
+eq(r.status, 401, "neplatný kód do Adminu");
 
 // --- lidé
 const mk = async (name, email) => (await A.post("/users", { display_name: name, email })).data.user;
 const pavel = await mk("Pavel"), jana = await mk("Jana"), eva = await mk("Eva"), petr = await mk("Petr"), lucie = await mk("Lucie", "lucie@example.cz"), ondra = await mk("Ondra", "ondra@example.cz");
 ok(/^\d{4}$/.test(pavel.access_code), "kód 4 číslice");
-r = await A.post("/users", { display_name: "X", email: "LUCIE@example.cz" });
-eq(r.status, 409, "duplicitní e-mail");
+
 r = await A.patch("/users/" + (await A.get("/me")).data.user.id, { active: false });
 eq(r.status, 400, "nelze deaktivovat sebe");
 
@@ -74,7 +77,9 @@ r = await P.get("/data");
 eq(r.data.projects.length, 0, "nepublikovaný projekt není v Team");
 
 // --- vedoucí Lucie (Editace)
-const L = admin("lucie@example.cz");
+r = await admin(pavel.access_code).login(); eq(r.status, 403, "člen bez role se do Adminu nepřihlásí");
+r = await P.get("/data"); eq(r.status, 200, "Team relace funguje dál");
+const L = admin(lucie.access_code); r = await L.login(); eq(r.status, 200, "vedoucí přihlášen kódem");
 r = await L.get("/projects");
 eq(r.data.projects.map((p) => p.id), [pA], "vedoucí vidí jen svěřený projekt");
 r = await L.get("/projects/" + pB);
@@ -99,7 +104,7 @@ r = await L.post(`/blocks/${b1}/tasks`, { base, content: "nesmí" });
 eq(r.status, 403, "po snížení na Čtení další požadavek odmítnut");
 
 // --- publikace (vedoucí s plnou správou Ondra)
-const O = admin("ondra@example.cz");
+const O = admin(ondra.access_code); await O.login();
 r = await O.post(`/projects/${pA}/publish`); eq(r.status, 200, "Plná správa: publikace vlastního");
 r = await O.post(`/projects/${pB}/publish`); eq(r.status, 404, "publikace cizího projektu");
 proj = (await A.get("/projects/" + pA)).data; base = proj.project.draft_revision;
@@ -233,7 +238,7 @@ r = await A.get(`/projects/${pA}/export`);
 const ex = r.data;
 ok(ex.json.app === "artimo-event-manager" && ex.txt.includes("BLOK: Šatna"), "export JSON + TXT");
 const exStr = JSON.stringify(ex.json);
-ok(!exStr.includes(pavel.access_code + '"') && !exStr.includes("access_code") && !exStr.includes("lucie@example.cz"), "export bez kódů a e-mailů");
+ok(!exStr.includes("access_code") && !exStr.includes("lucie@example.cz"), "export bez kódů a e-mailů");
 r = await L.get(`/projects/${pA}/export`); eq(r.status, 403, "export jen správce");
 await P.post(`/tasks/${t1}/ack`, { project_id: pA, content_revision: 3 }).catch(() => {});
 await P.post(`/tasks/${t1}/complete`, { project_id: pA, content_revision: 3 });

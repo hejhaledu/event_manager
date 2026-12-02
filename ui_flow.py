@@ -9,7 +9,7 @@ with sync_playwright() as p:
     errs = []
     ctx = br.new_context(viewport={"width": 1280, "height": 900})
     a = ctx.new_page(); a.on("pageerror", lambda e: errs.append(str(e)))
-    a.goto("http://localhost:8787/"); a.wait_for_selector(".member")
+    a.goto("http://localhost:8787/"); a.wait_for_selector("#code"); a.fill("#code", codes["admin"]); a.wait_for_selector(".member")
     ok(a.locator("[data-nav=settings]:visible").count() == 1, "správce vidí Nastavení")
     # Projekty: nový člověk přímo do týmu
     a.click("#npOpen"); a.fill("#npName", "Marek"); a.click("#npAdd")
@@ -72,16 +72,21 @@ with sync_playwright() as p:
     ok(pv.locator("text=Má aktuální verzi").count() == 1 and "nikdy" not in pv.locator(".act").inner_text(), "Admin: Pavel má aktuální verzi, naposledy otevřel")
     # vedoucí Lucie (Editace) – bez Nastavení, s logem v patičce
     ctx2 = br.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
-    ctx2.add_cookies([{"name": "testemail", "value": "lucie@example.cz", "url": "http://localhost:8787"}])
     l = ctx2.new_page(); l.on("pageerror", lambda e: errs.append(str(e)))
-    l.goto("http://localhost:8787/"); l.wait_for_selector(".member")
+    l.goto("http://localhost:8787/"); l.wait_for_selector("#code"); l.fill("#code", codes["lucie"]); l.wait_for_selector(".member")
     ok(l.locator("[data-nav=settings]").count() == 0, "vedoucí nevidí Nastavení")
     ok(l.locator("[data-team]").count() == 0 and l.locator(".code").count() == 0, "Editace: tým jen ke čtení, bez kódů")
-    l.click("#footLog"); l.wait_for_selector(".modal [data-log]"); ok(True, "log v patičce")
+    l.click("#footLog"); l.wait_for_selector(".modal [data-log]"); ok(l.locator(".modal [data-logout]").count() == 1, "účet a log v patičce")
     l.click(".modal [data-close]")
     l.click("[data-nav=manage]:visible"); l.wait_for_selector(".block")
     ok(l.locator("#publish").count() == 0, "Editace: bez publikace")
     l.screenshot(path="shots15/lucie_390.png", full_page=True)
+    # člen bez role do Adminu nesmí, odhlášení
+    ctx4 = br.new_context(); x = ctx4.new_page(); x.goto("http://localhost:8787/"); x.wait_for_selector("#code")
+    x.fill("#code", codes["jana"]); x.wait_for_selector("#lmsg:has-text('jen správce')")
+    ok(True, "člen bez role → hláška v přihlášení")
+    l.click("#footLog"); l.click(".modal [data-logout]"); l.wait_for_selector("#code")
+    ok(True, "vedoucí odhlášení")
     # archivace
     a.click("#projMenu"); a.click("#archive"); a.wait_for_selector("#arDl")
     with a.expect_download(): a.click("#arDl")

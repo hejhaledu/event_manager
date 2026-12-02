@@ -9,7 +9,7 @@ export async function makeEnv(file) {
   jwk.kid = "k1"; jwk.alg = "RS256";
   const db = new D1(file);
   const common = { DB: db };
-  const adminEnv = { ...common, MODE: "admin", ACCESS_AUD: "aud-test", ACCESS_CERTS_JSON: JSON.stringify({ keys: [jwk] }), ADMIN_EMAIL: "martin@example.cz" };
+  const adminEnv = { ...common, MODE: "admin" };
   const teamEnv = { ...common, MODE: "team" };
   async function jwt(email, { aud = "aud-test", exp = Math.floor(Date.now() / 1000) + 3600, key = kp.privateKey } = {}) {
     const h = b64u(JSON.stringify({ alg: "RS256", kid: "k1", typ: "JWT" }));
@@ -30,11 +30,17 @@ export function clients(worker, env) {
     let data; try { data = JSON.parse(text); } catch { data = text; }
     return { status: res.status, data, headers: res.headers };
   }
-  function admin(email) {
-    let tok = null;
-    const h = async () => ({ "cf-access-jwt-assertion": tok || (tok = await env.jwt(email)) });
-    const f = async (m, p, b) => call(env.adminEnv, m, "/api/v1/admin" + p, b, await h());
-    return { get: (p) => f("GET", p), post: (p, b = {}) => f("POST", p, b), patch: (p, b) => f("PATCH", p, b), put: (p, b) => f("PUT", p, b), del: (p) => f("DELETE", p), raw: call };
+  let ipn = 0;
+  function admin(code) {
+    let cookie = ""; const ip = "10.0.0." + (++ipn);
+    const f = async (m, p, b) => {
+      const r = await call(env.adminEnv, m, "/api/v1/admin" + p, b, { cookie, "cf-connecting-ip": ip });
+      const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0];
+      return r;
+    };
+    const c = { get: (p) => f("GET", p), post: (p, b = {}) => f("POST", p, b), patch: (p, b) => f("PATCH", p, b), put: (p, b) => f("PUT", p, b), del: (p) => f("DELETE", p), raw: call,
+      login: async () => f("POST", "/login", { code: c.code }), code };
+    return c;
   }
   function team(ip = "1.1.1.1") {
     let cookie = "";

@@ -59,9 +59,15 @@ async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   const cols = (await db.prepare("PRAGMA table_info(users)").all()).results || [];
-  if (!cols.some((c) => c.name === "last_seen_at")) {
-    try { await db.prepare("ALTER TABLE users ADD COLUMN last_seen_at TEXT").run(); } catch (e) { if (!/duplicate/i.test(String(e && e.message))) throw e; }
-  }
+  const add = async (table, col, def) => {
+    const cs = (await db.prepare(`PRAGMA table_info(${table})`).all()).results || [];
+    if (!cs.some((c) => c.name === col)) {
+      try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`).run(); } catch (e) { if (!/duplicate/i.test(String(e && e.message))) throw e; }
+    }
+  };
+  void cols;
+  await add("users", "last_seen_at", "TEXT");
+  await add("sessions", "scope", "TEXT NOT NULL DEFAULT 'team'");
   schemaReady = true;
 }
 
@@ -127,61 +133,74 @@ async function runGuarded(db, projectId, base, statements, { bump = true } = {})
   return base + (bump ? 1 : 0);
 }
 
-// ---------------------------------------------------------------- Cloudflare Access (Admin)
-let certCache = { at: 0, keys: null };
-function b64urlToBytes(s) {
-  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
-  const bin = atob(s); return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+// ---------------------------------------------------------------- přihlášení Admin (stejný 4místný kód jako Team)
+const ADMIN_COOKIE = "em_a";
+function adminCookie(token, maxAge) {
+  return `${ADMIN_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
-async function accessKeys(env) {
-  if (env.ACCESS_CERTS_JSON) return JSON.parse(env.ACCESS_CERTS_JSON).keys;
-  if (certCache.keys && Date.now() - certCache.at < 3600_000) return certCache.keys;
-  const r = await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`);
-  if (!r.ok) throw new HttpError(503, "access_certs", "Nepodařilo se ověřit přihlášení (Cloudflare Access).");
-  certCache = { at: Date.now(), keys: (await r.json()).keys };
-  return certCache.keys;
+async function hasRole(db, user) {
+  if (!user || !user.active) return false;
+  if (user.is_admin) return true;
+  return !!(await first(db, "SELECT 1 AS x FROM project_members WHERE user_id = ? AND manager_level IS NOT NULL", user.id));
 }
-async function verifyAccess(request, env) {
-  if (!env.ACCESS_AUD || (!env.ACCESS_TEAM_DOMAIN && !env.ACCESS_CERTS_JSON)) throw new HttpError(500, "access_config", "Admin nemá nastavený Cloudflare Access (ACCESS_TEAM_DOMAIN, ACCESS_AUD).");
-  const token = request.headers.get("cf-access-jwt-assertion");
-  if (!token) throw new HttpError(401, "no_access", "Chybí přihlášení přes Cloudflare Access.");
-  const parts = token.split(".");
-  if (parts.length !== 3) throw new HttpError(401, "bad_token", "Neplatné přihlášení.");
-  let header, payload;
-  try { header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0]))); payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1]))); }
-  catch { throw new HttpError(401, "bad_token", "Neplatné přihlášení."); }
-  const keys = await accessKeys(env);
-  const jwk = keys.find((k) => k.kid === header.kid);
-  if (!jwk || header.alg !== "RS256") throw new HttpError(401, "bad_token", "Neplatné přihlášení.");
-  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
-  if (!ok) throw new HttpError(401, "bad_token", "Neplatné přihlášení.");
-  const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!aud.includes(env.ACCESS_AUD)) throw new HttpError(401, "bad_token", "Přihlášení patří jiné aplikaci.");
-  if (!payload.exp || payload.exp * 1000 < Date.now()) throw new HttpError(401, "expired", "Přihlášení vypršelo. Obnovte stránku.");
-  if (!payload.email) throw new HttpError(401, "bad_token", "Přihlášení neobsahuje e-mail.");
-  return String(payload.email).toLowerCase();
+async function failGuard(db, key) {
+  const f = await first(db, "SELECT * FROM login_fail WHERE ip = ?", key);
+  const fresh = f && Date.now() - f.first_at < LIMITS.loginWindowMs;
+  if (fresh && f.count >= LIMITS.loginFails) throw new HttpError(429, "too_many", "Příliš mnoho pokusů. Zkuste to za 15 minut.");
+  return {
+    fail: async () => {
+      if (fresh) await db.prepare("UPDATE login_fail SET count = count + 1 WHERE ip = ?").bind(key).run();
+      else await db.prepare("INSERT INTO login_fail (ip, count, first_at) VALUES (?,1,?) ON CONFLICT(ip) DO UPDATE SET count = 1, first_at = excluded.first_at").bind(key, Date.now()).run();
+    },
+    clear: async () => { if (f) await db.prepare("DELETE FROM login_fail WHERE ip = ?").bind(key).run(); },
+  };
 }
-
+async function startSession(db, userId, scope) {
+  const token = randomToken(); const t = now();
+  await db.prepare("INSERT INTO sessions (id, user_id, token_hash, scope, created_at, last_used_at) VALUES (?,?,?,?,?,?)").bind(rid("s"), userId, await sha256(token), scope, t, t).run();
+  return scope === "admin" ? adminCookie(token, 400 * 24 * 3600) : sessionCookie(token, 400 * 24 * 3600);
+}
 async function adminUser(request, env) {
-  const email = await verifyAccess(request, env);
+  const token = getCookie(request, ADMIN_COOKIE);
+  if (!token) throw new HttpError(401, "no_session", "Přihlaste se kódem.");
+  const row = await first(env.DB, `SELECT s.id AS sid, s.last_used_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.scope = 'admin' AND s.revoked_at IS NULL`, await sha256(token));
+  if (!row) throw new HttpError(401, "no_session", "Přihlaste se kódem.");
+  if (!(await hasRole(env.DB, row))) throw new HttpError(403, "no_role", "Do Adminu mají přístup jen správce a vedoucí projektů.");
+  if (Date.now() - Date.parse(row.last_used_at) > 3600_000) await env.DB.prepare("UPDATE sessions SET last_used_at = ? WHERE id = ?").bind(now(), row.sid).run();
+  return row;
+}
+// veřejné cesty Adminu
+async function adminAuthApi(request, env, path, method) {
   const db = env.DB;
-  let user = await first(db, "SELECT * FROM users WHERE email = ?", email);
-  if (!user && env.ADMIN_EMAIL && email === String(env.ADMIN_EMAIL).toLowerCase()) {
-    const anyAdmin = await first(db, "SELECT id FROM users WHERE is_admin = 1");
-    if (!anyAdmin) {
-      const t = now();
-      user = { id: rid("u"), display_name: "Správce", access_code: await newCode(db), email, is_admin: 1, active: 1, created_at: t, updated_at: t };
-      await db.prepare("INSERT INTO users (id, display_name, access_code, email, is_admin, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)")
-        .bind(user.id, user.display_name, user.access_code, email, 1, 1, t, t).run();
-    }
+  if (path === "/setup-status" && method === "GET") {
+    return { needs_setup: !(await first(db, "SELECT id FROM users WHERE is_admin = 1")) };
   }
-  if (!user || !user.active) throw new HttpError(403, "no_role", "Tento e-mail nemá v Event Manageru žádnou roli.");
-  if (!user.is_admin) {
-    const m = await first(db, "SELECT 1 AS x FROM project_members WHERE user_id = ? AND manager_level IS NOT NULL", user.id);
-    if (!m) throw new HttpError(403, "no_role", "Tento e-mail nemá v Event Manageru žádnou roli.");
+  if (path === "/setup" && method === "POST") {
+    if (await first(db, "SELECT id FROM users WHERE is_admin = 1")) throw new HttpError(409, "exists", "Správce už existuje. Přihlaste se kódem.");
+    const body = await readJson(request);
+    const t = now(); const id = rid("u"); const code = await newCode(db);
+    await db.prepare("INSERT INTO users (id, display_name, access_code, is_admin, active, created_at, updated_at) VALUES (?,?,?,1,1,?,?)")
+      .bind(id, str(body.display_name, LIMITS.name, "Jméno", { required: true }), code, t, t).run();
+    return new Response(JSON.stringify({ ok: true, access_code: code }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await startSession(db, id, "admin") } });
   }
-  return user;
+  if (path === "/login" && method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    const g = await failGuard(db, ip);
+    const body = await readJson(request);
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const u = /^\d{4}$/.test(code) ? await first(db, "SELECT * FROM users WHERE access_code = ? AND active = 1", code) : null;
+    if (!u) { await g.fail(); throw new HttpError(401, "bad_code", "Neplatný kód."); }
+    if (!(await hasRole(db, u))) throw new HttpError(403, "no_role", "Do Adminu mají přístup jen správce a vedoucí projektů.");
+    await g.clear();
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await startSession(db, u.id, "admin") } });
+  }
+  if (path === "/logout" && method === "POST") {
+    const token = getCookie(request, ADMIN_COOKIE);
+    if (token) await db.prepare("UPDATE sessions SET revoked_at = ? WHERE token_hash = ?").bind(now(), await sha256(token)).run();
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": adminCookie("", 0) } });
+  }
+  return null;
 }
 
 async function levelFor(db, user, projectId) {
@@ -210,7 +229,7 @@ async function teamUser(request, env) {
   if (!token) throw new HttpError(401, "no_session", "Přihlaste se kódem.");
   const h = await sha256(token);
   const row = await first(env.DB, `SELECT s.id AS sid, s.last_used_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token_hash = ? AND s.revoked_at IS NULL`, h);
+    WHERE s.token_hash = ? AND s.scope = 'team' AND s.revoked_at IS NULL`, h);
   if (!row || !row.active) throw new HttpError(401, "no_session", "Přihlaste se kódem.");
   if (Date.now() - Date.parse(row.last_used_at) > 3600_000) {
     await env.DB.prepare("UPDATE sessions SET last_used_at = ? WHERE id = ?").bind(now(), row.sid).run();
@@ -232,7 +251,7 @@ async function newCode(db) {
 async function loadWorking(db, projectId) {
   const [members, blocks, bm, tasks, tm, status, acks, views] = await Promise.all([
     all(db, `SELECT pm.user_id, pm.is_team_member, pm.manager_level, u.display_name, u.active, u.last_seen_at,
-      (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS last_login_at FROM project_members pm
+      (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id AND s.scope = 'team') AS last_login_at FROM project_members pm
       JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ? ORDER BY u.display_name COLLATE NOCASE`, projectId),
     all(db, "SELECT * FROM blocks WHERE project_id = ? AND deleted = 0 ORDER BY sort_order, created_at", projectId),
     all(db, "SELECT bm.block_id, bm.user_id FROM block_members bm JOIN blocks b ON b.id = bm.block_id WHERE b.project_id = ? AND b.deleted = 0", projectId),
@@ -328,6 +347,8 @@ function exportTxt(x) {
 // ---------------------------------------------------------------- Admin API
 async function adminApi(request, env, path, method) {
   const db = env.DB;
+  const pub = await adminAuthApi(request, env, path, method);
+  if (pub) return pub;
   const user = await adminUser(request, env);
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
   let m;
@@ -345,7 +366,6 @@ async function adminApi(request, env, path, method) {
     need(user.is_admin ? "admin" : "read", "admin");
     const t = now();
     const u = { id: rid("u"), display_name: str(body.display_name, LIMITS.name, "Jméno", { required: true }), email: normEmail(body.email), is_admin: body.is_admin ? 1 : 0 };
-    if (u.is_admin && !u.email) throw new HttpError(400, "invalid", "Správce musí mít e-mail.");
     u.access_code = await newCode(db);
     try {
       await db.prepare("INSERT INTO users (id, display_name, access_code, email, is_admin, active, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?)")
@@ -364,7 +384,6 @@ async function adminApi(request, env, path, method) {
       is_admin: body.is_admin !== undefined ? (body.is_admin ? 1 : 0) : u.is_admin,
     };
     if (u.id === user.id && (!next.active || !next.is_admin)) throw new HttpError(400, "self", "Vlastní účet nelze deaktivovat ani mu odebrat správu.");
-    if (next.is_admin && !next.email) throw new HttpError(400, "invalid", "Správce musí mít e-mail.");
     const stmts = [db.prepare("UPDATE users SET display_name = ?, email = ?, active = ?, is_admin = ?, updated_at = ? WHERE id = ?")
       .bind(next.display_name, next.email, next.active, next.is_admin, now(), u.id)];
     if (!next.active) stmts.push(db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now(), u.id));
@@ -828,10 +847,8 @@ async function teamLogin(request, env) {
     throw new HttpError(401, "bad_code", "Neplatný kód.");
   }
   if (f) await db.prepare("DELETE FROM login_fail WHERE ip = ?").bind(ip).run();
-  const token = randomToken(); const t = now();
-  await db.prepare("INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at) VALUES (?,?,?,?,?)").bind(rid("s"), u.id, await sha256(token), t, t).run();
   return new Response(JSON.stringify({ user: { id: u.id, display_name: u.display_name } }), {
-    headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": sessionCookie(token, 400 * 24 * 3600) },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": await startSession(db, u.id, "team") },
   });
 }
 
