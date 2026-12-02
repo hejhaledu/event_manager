@@ -1,0 +1,25 @@
+# Artimo Event Manager v1.6 – volitelné nasazení přes Wrangler
+# npx wrangler deploy --env admin   /   npx wrangler deploy --env team
+# Testovací prostředí: --env admin-test / --env team-test
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[env.admin]
+name = "event-admin"
+vars = { MODE = "admin", ADMIN_EMAIL = "DOPLNIT@email.cz", ACCESS_AUD = "DOPLNIT", ACCESS_TEAM_DOMAIN = "DOPLNIT.cloudflareaccess.com" }
+d1_databases = [{ binding = "DB", database_name = "event-manager", database_id = "DOPLNIT" }]
+
+[env.team]
+name = "event-team"
+vars = { MODE = "team" }
+d1_databases = [{ binding = "DB", database_name = "event-manager", database_id = "DOPLNIT" }]
+
+[env.admin-test]
+name = "event-admin-test"
+vars = { MODE = "admin", ADMIN_EMAIL = "DOPLNIT@email.cz", ACCESS_AUD = "DOPLNIT", ACCESS_TEAM_DOMAIN = "DOPLNIT.cloudflareaccess.com" }
+d1_databases = [{ binding = "DB", database_name = "event-manager-test", database_id = "DOPLNIT" }]
+
+[env.team-test]
+name = "event-team-test"
+vars = { MODE = "team" }
+d1_databases = [{ binding = "DB", database_name = "event-manager-test", database_id = "DOPLNIT" }]

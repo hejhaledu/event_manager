@@ -1,0 +1,299 @@
+<!-- EventManager Team, created by Martin Hejhal, 2026, v__VERSION__ -->
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Event Team">
+<meta name="theme-color" content="#05072B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2305072B%27/%3E%3Cpath d=%27M9 16.5l4.5 4.5L23 11%27 stroke=%27%23F5D3A8%27 stroke-width=%273.5%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<title>Event Manager – Team</title>
+<style>
+/*__FONT__*/
+/*__COMMON_CSS__*/
+.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.login .card{width:min(400px,100%);text-align:center;padding:32px 24px}
+.login .brand{align-items:center;margin-bottom:24px}
+.code-in{font-size:32px!important;letter-spacing:.5em;text-align:center;font-weight:700;padding-left:calc(12px + .5em)!important;height:64px}
+.loaded{font-size:12px;color:var(--faint);white-space:nowrap}
+/* přepínače */
+.pickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.picker{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:8px 32px 8px 12px;
+  background:var(--card);border:1px solid var(--line-2);border-radius:var(--r);color:var(--text);cursor:pointer;text-align:left;min-width:0;width:100%}
+.picker .lb{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.picker .vl{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker .chev{position:absolute;right:12px;top:50%;margin-top:-8px;width:16px;height:16px;color:var(--muted)}
+.picker[disabled]{cursor:default}
+.picker:active{transform:scale(.98)}
+.picker[disabled]:active{transform:none}
+.badge{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#E5484D;color:#fff;font-size:12px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--bg);font-variant-numeric:tabular-nums}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line-2);border-radius:var(--r-s);background:transparent;color:var(--text);cursor:pointer;text-align:left}
+.opt + .opt{margin-top:8px}
+.opt.on{border-color:var(--accent);background:var(--card-2)}
+.opt .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.opt .badge{position:static;border:0}
+/* info a seznam */
+.info{margin-top:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);padding:0 4px}
+.todo{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:0 4px 0 12px}
+.row-t{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line);min-width:0;min-height:44px}
+.row-t:first-child{border-top:0}
+.row-t .tx{flex:1;min-width:0}
+.row-t .t1{font-size:14px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+.row-t.done .t1{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.row-t .t2{font-size:11px;color:var(--muted);margin-top:2px}
+.row-t .t2 .r{color:var(--red)} .row-t .t2 .g{color:var(--green)}
+.tb{display:flex;flex:none;gap:0}
+.tbtn{width:36px;height:40px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;cursor:pointer;color:var(--muted)}
+.tbtn span{width:32px;height:32px;border-radius:8px;border:2px solid var(--line-2);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;
+  transition:background .15s,border-color .15s,color .15s}
+.tbtn svg{width:16px;height:16px}
+.tbtn.a.on span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tbtn.p.on span{background:#E5484D;border-color:#E5484D;color:#fff}
+.tbtn.c.on span{background:#2FA86B;border-color:#2FA86B;color:#fff}
+.tbtn.pend span{animation:pulse 1s ease-in-out infinite}
+.tbtn[disabled]{cursor:default;opacity:.35}
+.tbtn:active span{transform:scale(.92)}
+@keyframes pulse{50%{opacity:.6}}
+@media (max-width:420px){.brand .n{font-size:15px}}
+@media (hover:hover){.tbtn:hover span{border-color:var(--accent)} .tbtn.a.on:hover span{border-color:var(--accent)} .tbtn.p.on:hover span{border-color:#E5484D}
+  .tbtn.c.on:hover span{border-color:#2FA86B} .tbtn[disabled]:hover span{border-color:var(--line-2)}
+  .picker:hover{border-color:var(--accent)} .picker[disabled]:hover{border-color:var(--line-2)} .opt:hover{border-color:var(--accent)}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:12px;color:var(--muted);padding:0 4px}
+.legend span.k{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;font-weight:800;font-size:12px;margin-right:4px;vertical-align:middle}
+.legend .ka{background:var(--accent);color:var(--on-accent)} .legend .kp{background:#E5484D;color:#fff} .legend .kc{background:#2FA86B;color:#fff}
+.legend .kc svg{width:12px;height:12px}
+.legend p{flex-basis:100%;margin:0}
+</style>
+</head>
+<body>
+<div id="boot"><div class="box"><div class="muted">Načítám</div></div></div>
+<div id="app"></div>
+<script>
+window.EM_APP = "em-team";
+/*__COMMON_JS__*/
+
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+const UNDO_MS = 4000;
+const S = { user: null, data: null, project: null, block: null, pending: {} };
+
+// ---------------------------------------------------------------- přihlášení
+function renderLogin(msg) {
+  $("#app").innerHTML = `<div class="login"><div class="card">
+    <div class="brand"><span class="n">EVENT MANAGER</span></div>
+    <h2 style="font-size:19px">Zadejte svůj kód</h2>
+    <p class="muted small" style="margin:8px 0 16px">Čtyři číslice, které jste dostali od organizátora.</p>
+    <input class="code-in" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]*" aria-label="Kód">
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="go" style="flex:1">Přihlásit</button></div>
+    <p class="small" id="lmsg" style="color:var(--red);min-height:20px;margin:12px 0 0">${esc(msg || "")}</p>
+    <button class="btn ghost small" id="showLog" style="margin-top:8px">Log</button>
+    <div id="loginLog" class="hidden" style="margin-top:12px;text-align:left">${logCard()}</div>
+    <div class="tiny faint" style="margin-top:16px">EventManager, created by Martin Hejhal, 2026, v${VERSION}</div>
+  </div></div>`;
+  Log.render($("[data-log]"));
+  const inp = $("#code");
+  const go = async () => {
+    const code = inp.value.replace(/\D/g, "");
+    if (code.length !== 4) { $("#lmsg").textContent = "Kód má čtyři číslice."; return; }
+    $("#go").disabled = true;
+    try {
+      const r = await api("POST", "/api/v1/team/login", { code }, { retries: 1 });
+      S.user = r.user; Log.add("login", "přihlášen " + r.user.display_name);
+      await load(true);
+    } catch (e) {
+      $("#lmsg").textContent = e.status === 401 ? "Neplatný kód." : e.message;
+      inp.value = ""; inp.focus();
+    } finally { const b = $("#go"); if (b) b.disabled = false; }
+  };
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 4); if (inp.value.length === 4) go(); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  $("#go").onclick = go;
+  $("#showLog").onclick = () => $("#loginLog").classList.toggle("hidden");
+  setTimeout(() => inp.focus(), 50);
+}
+
+// ---------------------------------------------------------------- data
+function pickDefaults() {
+  const d = S.data;
+  if (!S.project || !d.projects.some((p) => p.id === S.project)) S.project = d.projects[0] ? d.projects[0].id : null;
+  const p = curProject();
+  if (p && (!S.block || !p.blocks.some((b) => b.id === S.block))) {
+    const withOpen = p.blocks.find((b) => unacked(b) > 0);
+    S.block = (withOpen || p.blocks[0] || {}).id || null;
+  }
+  try { localStorage.setItem(PREFIX + "sel", JSON.stringify({ p: S.project, b: S.block })); } catch (e) {}
+}
+async function load(quiet) {
+  try {
+    const d = await api("GET", "/api/v1/team/data");
+    S.data = d; S.user = d.user;
+    pickDefaults(); render();
+    if (!quiet) toast("Aktualizováno");
+  } catch (e) {
+    if (e.status === 401) { renderLogin(); return; }
+    toast(e.message, "err");
+    if (!S.data) throw e;
+  }
+}
+const curProject = () => S.data && S.data.projects.find((p) => p.id === S.project);
+const curBlock = () => { const p = curProject(); return p && p.blocks.find((b) => b.id === S.block); };
+// stav úkolu včetně akce čekající na odeslání
+function view(t) {
+  const pend = S.pending[t.id];
+  const v = { acked: t.acked, done: !!t.completed_at, problem: !!t.problem_at, pend: pend ? pend.action : null };
+  if (pend && pend.action === "complete") { v.done = true; v.acked = true; v.problem = false; }
+  if (pend && pend.action === "problem") v.problem = true;
+  return v;
+}
+// počet úkolů bez akceptace (splněné se nepočítají)
+function unacked(b) { return b.tasks.filter((t) => { const v = view(t); return !v.acked && !v.done; }).length; }
+const unackedP = (p) => p.blocks.reduce((a, b) => a + unacked(b), 0);
+
+// ---------------------------------------------------------------- vykreslení
+function render() {
+  const d = S.data;
+  const p = curProject(), b = curBlock();
+  let body = "";
+  if (!d.projects.length) {
+    body = `<div class="card"><div class="empty">Zatím nemáte přiřazený žádný projekt.<br>Až vám organizátor něco přidělí, klepněte na Aktualizovat.</div></div>`;
+  } else {
+    const pn = unackedP(p), bn = b ? unacked(b) : 0;
+    body = `<div class="pickers">
+      <button class="picker" id="pickP" ${d.projects.length > 1 ? "" : "disabled"} aria-label="Projekt">
+        <span class="lb">Projekt</span><span class="vl">${esc(p.name)}</span>${d.projects.length > 1 ? CHEV : ""}${pn ? `<span class="badge">${pn}</span>` : ""}</button>
+      <button class="picker" id="pickB" ${p.blocks.length > 1 ? "" : "disabled"} aria-label="Blok">
+        <span class="lb">Blok</span><span class="vl">${b ? esc(b.name) : "–"}</span>${p.blocks.length > 1 ? CHEV : ""}${bn ? `<span class="badge">${bn}</span>` : ""}</button>
+    </div>`;
+    if (!b) body += `<div class="card" style="margin-top:16px"><div class="empty">V tomto projektu zatím nejste v žádném bloku.</div></div>`;
+    else {
+      if (b.team_instructions) body += `<div class="info">${esc(b.team_instructions)}</div>`;
+      body += b.tasks.length ? `<div class="todo">${b.tasks.map(row).join("")}</div>` : `<div class="card" style="margin-top:16px"><div class="empty">V tomto bloku pro vás nejsou úkoly.</div></div>`;
+      body += `<div class="legend">
+        <span><span class="k ka">A</span>akceptuji, beru na vědomí</span>
+        <span><span class="k kp">!</span>mám problém</span>
+        <span><span class="k kc">${ICON.check}</span>splněno</span>
+        <p>Splnění platí za celý tým u úkolu. ! a ✓ vrátit může jen organizátor.</p></div>`;
+    }
+  }
+  $("#app").innerHTML = `<header class="top"><div class="bar">
+      <div class="brand"><span class="n">EVENT MANAGER</span></div>
+      <div class="grow" style="text-align:right;overflow:hidden">
+        <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.user.display_name)}</div>
+        <div class="loaded">Načteno ${esc(new Date(d.loaded_at).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }))}</div></div>
+      <div class="iconpair"><button class="icon-btn" id="refresh" title="Aktualizovat" aria-label="Aktualizovat">${ICON.refresh}</button><button class="icon-btn" id="settings" title="Nastavení" aria-label="Nastavení">${ICON.gear}</button></div>
+    </div></header>
+    <main class="wrap" style="max-width:720px;padding-top:24px">${body}</main>
+    <footer class="foot">EventManager, created by Martin Hejhal, 2026, v${VERSION}</footer>`;
+  bind();
+}
+
+function row(t) {
+  const v = view(t);
+  const meta = [];
+  if (t.due_at) meta.push(esc(fmtDue(t.due_at)));
+  if (v.done) meta.push(`<span class="g">✓ ${v.pend === "complete" ? "odesílám" : esc(t.completed_by || "") + " " + esc(fmtTime(t.completed_at))}</span>`);
+  else if (v.problem) meta.push(`<span class="r">! ${v.pend === "problem" ? "odesílám" : esc(t.problem_by || "") + " " + esc(fmtTime(t.problem_at))}</span>`);
+  return `<div class="row-t ${v.done ? "done" : ""}" data-id="${t.id}">
+    <div class="tx"><div class="t1">${esc(t.content)}</div>${meta.length ? `<div class="t2">${meta.join(" · ")}</div>` : ""}</div>
+    <div class="tb">
+      <button class="tbtn a ${v.acked ? "on" : ""}" data-a="ack" data-t="${t.id}" aria-label="Akceptuji" title="Akceptuji"><span>A</span></button>
+      <button class="tbtn p ${v.problem ? "on" : ""} ${v.pend === "problem" ? "pend" : ""}" data-a="problem" data-t="${t.id}" ${v.done ? "disabled" : ""} aria-label="Mám problém" title="Mám problém"><span>!</span></button>
+      <button class="tbtn c ${v.done ? "on" : ""} ${v.pend === "complete" ? "pend" : ""}" data-a="complete" data-t="${t.id}" aria-label="Splněno" title="Splněno"><span>${ICON.check}</span></button>
+    </div></div>`;
+}
+
+function bind() {
+  $("#refresh").onclick = () => load(false);
+  $("#settings").onclick = openSettings;
+  if ($("#pickP") && !$("#pickP").disabled) $("#pickP").onclick = () => choose("Projekt", S.data.projects.map((p) => ({ id: p.id, name: p.name, n: unackedP(p) })), S.project, (id) => { S.project = id; S.block = null; pickDefaults(); render(); });
+  if ($("#pickB") && !$("#pickB").disabled) $("#pickB").onclick = () => choose("Blok", curProject().blocks.map((b) => ({ id: b.id, name: b.name, n: unacked(b) })), S.block, (id) => { S.block = id; pickDefaults(); render(); });
+  $$("[data-a]").forEach((btn) => (btn.onclick = () => tap(btn.dataset.t, btn.dataset.a)));
+}
+
+function choose(title, items, cur, onPick) {
+  modal(`<h2>${esc(title)}</h2>${items.map((x) => `<button class="opt ${x.id === cur ? "on" : ""}" data-id="${x.id}"><span class="nm">${esc(x.name)}</span>${x.n ? `<span class="badge">${x.n}</span>` : ""}</button>`).join("")}
+    <div class="row end" style="margin-top:16px"><button class="btn" data-close>Zavřít</button></div>`, (m, close) => {
+    $$(".opt", m).forEach((o) => (o.onclick = () => { close(); onPick(o.dataset.id); }));
+  });
+}
+
+// ---------------------------------------------------------------- akce
+function findTask(tid) {
+  for (const p of S.data.projects) for (const b of p.blocks) for (const t of b.tasks) if (t.id === tid) return { p, t };
+  return null;
+}
+function tap(tid, action) {
+  const f = findTask(tid); if (!f) return;
+  const v = view(f.t);
+  if (S.pending[tid]) { toast("Akce se právě odesílá. Zrušíte ji tlačítkem Vrátit."); return; }
+  if (action === "ack") {
+    if (v.acked) { toast("Úkol už máte akceptovaný."); return; }
+    f.t.acked = true; render();
+    send(f, "ack").catch(() => { f.t.acked = false; render(); });
+    return;
+  }
+  if (v.done) { toast("Úkol je splněný. Vrátit ho může jen organizátor."); return; }
+  if (action === "problem" && v.problem) { toast("Problém je nahlášený. Vyřeší ho organizátor."); return; }
+  const timer = setTimeout(() => commit(tid), UNDO_MS);
+  const closeToast = toast(action === "complete" ? "Splněno" : "Problém nahlášen", action === "complete" ? "ok" : "err", UNDO_MS, {
+    label: "Vrátit", fn: () => { clearTimeout(timer); delete S.pending[tid]; render(); Log.add("akce", `${action} ${tid} vráceno`); } });
+  S.pending[tid] = { action, timer, closeToast };
+  render();
+}
+async function commit(tid) {
+  const pend = S.pending[tid]; if (!pend) return;
+  const f = findTask(tid);
+  try {
+    if (pend.action === "complete" && !f.t.acked) await send(f, "ack");
+    await send(f, pend.action);
+  } catch (e) {}
+  delete S.pending[tid];
+  render();
+}
+async function send(f, action) {
+  try {
+    const r = await api("POST", `/api/v1/team/tasks/${f.t.id}/${action}`, { project_id: f.p.id, content_revision: f.t.content_revision }, { retries: 2 });
+    const x = r.task, me = S.user;
+    Object.assign(f.t, { acked: x.acked, completed_at: x.completed_at, problem_at: x.problem_at,
+      completed_by: x.completed_at ? (x.completed_by === me.id ? me.display_name : f.t.completed_by || "") : null,
+      problem_by: x.problem_at ? (x.problem_by === me.id ? me.display_name : f.t.problem_by || "") : null });
+  } catch (e) {
+    if (e.status === 401) { renderLogin("Přihlášení skončilo. Zadejte kód znovu."); throw e; }
+    toast(e.status === 0 ? "Bez připojení – akce se neuložila. Zkuste to znovu." : e.message, "err", 6000);
+    if (e.status === 409 || e.status === 404) setTimeout(() => load(true), 300);
+    throw e;
+  }
+}
+
+function openSettings() {
+  modal(`<h2>Nastavení</h2>
+    <p class="muted small">Přihlášen(a): ${esc(S.user.display_name)}</p>
+    <div class="row" style="margin:16px 0"><button class="btn danger" id="logout">${ICON.logout}Odhlásit</button><button class="btn" data-close>Zavřít</button></div>
+    ${logCard()}
+    <p class="tiny faint" style="margin-top:16px">EventManager, created by Martin Hejhal, 2026, v${VERSION}</p>`, (m, close) => {
+    Log.render($("[data-log]", m));
+    $("#logout", m).onclick = async () => { try { await api("POST", "/api/v1/team/logout", {}, { retries: 0 }); } catch (e) {} close(); S.data = null; renderLogin(); };
+  });
+}
+// při zavření stránky odeslat čekající akce
+window.addEventListener("pagehide", () => { for (const tid of Object.keys(S.pending)) { clearTimeout(S.pending[tid].timer); commit(tid); } });
+
+(async () => {
+  Boot.start();
+  try {
+    await Boot.run("předvolby", () => { try { const s = JSON.parse(localStorage.getItem(PREFIX + "sel") || "{}"); S.project = s.p || null; S.block = s.b || null; } catch (e) {} });
+    let ok = true;
+    await Boot.run("načtení dat", async () => {
+      try { const d = await api("GET", "/api/v1/team/data", undefined, { retries: 1 }); S.data = d; S.user = d.user; pickDefaults(); }
+      catch (e) { if (e.status === 401) ok = false; else throw e; }
+    }, true);
+    await Boot.run("vykreslení", () => (ok ? render() : renderLogin()), true);
+    Boot.done();
+  } catch (e) { Boot.fail(e); }
+})();
+</script>
+</body>
+</html>

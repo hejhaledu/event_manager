@@ -1,0 +1,759 @@
+<!-- EventManager Admin, created by Martin Hejhal, 2026, v__VERSION__ -->
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Event Admin">
+<meta name="theme-color" content="#05072B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2305072B%27/%3E%3Cpath d=%27M9 16.5l4.5 4.5L23 11%27 stroke=%27%23F5D3A8%27 stroke-width=%273.5%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<title>Event Manager – Admin</title>
+<style>
+/*__FONT__*/
+/*__COMMON_CSS__*/
+.toptabs{display:flex;gap:4px}
+.toptabs button{height:36px;padding:0 12px;border:0;border-radius:var(--r-s);background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}
+.toptabs button.on{color:var(--accent);background:var(--card-2)}
+@media (hover:hover){.toptabs button:hover{color:var(--text)} .toptabs button.on:hover{color:var(--accent)} .pitem:hover{background:var(--card-2)} .pitem.on:hover{background:var(--card-2)}
+  .done-sq:hover span{border-color:var(--accent)} .done-sq.on:hover span{border-color:var(--green)} .done-sq[disabled]:hover span{border-color:var(--line-2)} .done-sq.on[disabled]:hover span{border-color:var(--green)}
+  .result:hover{border-color:var(--accent)}}
+@media (max-width:759px){.toptabs,.hide-phone{display:none!important}}
+.split{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.split > * + *{margin-top:0}
+@media (max-width:999px){.split{grid-template-columns:minmax(0,1fr)}}
+.plist{margin-top:12px}
+.pitem{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--r-s);cursor:pointer;border:1px solid transparent;min-width:0}
+.pitem.on{background:var(--card-2);border-color:var(--accent)}
+.pitem .body{flex:1;min-width:0}
+.pitem .nm{font-weight:600;overflow-wrap:anywhere}
+.pitem .sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.pitem + .pitem{margin-top:4px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.dot.red{background:var(--red)} .dot.green{background:var(--green)}
+.grip{width:32px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--faint);cursor:grab;touch-action:none;border:0;background:transparent;padding:0}
+.grip svg{width:18px;height:18px}
+.dragging{opacity:.85;border-color:var(--accent)!important;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+/* tým */
+.member{padding:8px 0;border-top:1px solid var(--line);min-width:0}
+.member:first-child{border-top:0}
+.member .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.member .nm{flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.member .act{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--muted)}
+.member .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
+.member .line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:4px}
+.member .line .act{margin-top:0;flex:1 1 220px}
+.member .line .ctl{margin-top:0}
+.pedit{margin-top:12px;padding:16px;background:#0A0C33;border:1px solid var(--line);border-radius:var(--r-s)}
+.results{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:260px;overflow:auto}
+.result{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line-2);border-radius:var(--r-s);background:transparent;color:var(--text);cursor:pointer;text-align:left;min-height:44px}
+.result .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+/* správa */
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:16px}
+.bgrid > .card + .card{margin-top:0}
+@media (max-width:1099px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+.block .tasks{margin-top:8px}
+.task{display:flex;gap:2px;align-items:center;padding:2px 0;border-top:1px solid var(--line);min-width:0}
+.task:first-child{border-top:0}
+.task .main{flex:1;min-width:0}
+.task .txt{overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px;line-height:1.35;padding:10px 0;cursor:pointer}
+.task.done .txt{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.task .meta{flex-wrap:wrap;gap:8px;margin:0 0 8px;align-items:center}
+.task .meta .names{flex-basis:100%;margin-top:0}
+.task .edit{margin-top:12px;padding:16px;background:#0A0C33;border:1px solid var(--line);border-radius:var(--r-s)}
+.done-sq{width:40px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;cursor:pointer;padding:0}
+.done-sq span{width:24px;height:24px;border-radius:6px;border:2px solid var(--line-2);display:inline-flex;align-items:center;justify-content:center;color:var(--on-accent);transition:background .15s,border-color .15s}
+.done-sq.on span{background:var(--green);border-color:var(--green)}
+.done-sq span svg{width:16px;height:16px;opacity:0}
+.done-sq.on span svg{opacity:1}
+.done-sq[disabled]{cursor:default}
+.divider{display:flex;align-items:center;gap:12px;margin:16px 0 4px;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line-2)}
+.instr{background:#0A0C33;border:1px solid var(--line);border-radius:var(--r-s);padding:12px;margin-top:12px;font-size:14px}
+.instr.internal{border-style:dashed}
+.addrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.addrow input{flex:1 1 200px}
+.names{font-size:13px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.mhead{padding:12px 16px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.mstats{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 0;min-width:240px}
+.mact{display:flex;align-items:center;gap:8px;margin-left:auto}
+.bhead{position:relative}
+.bhead .title{cursor:pointer}
+.bdet{display:none;margin-top:4px}
+.bdet.show{display:block}
+.task{position:relative}
+.task .meta{display:none}
+.task .meta.show{display:flex}
+.pf{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--red)} .pf svg{width:14px;height:14px}
+.ud{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
+@media (hover:hover){
+  .bhead:hover .bdet:not(.show){display:block;position:absolute;left:0;right:0;top:100%;z-index:7;background:var(--card-2);border:1px solid var(--line-2);border-radius:var(--r-s);padding:12px;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+  .task:hover .meta:not(.show){display:flex;position:absolute;left:76px;right:44px;top:calc(100% - 6px);z-index:6;background:var(--card-2);border:1px solid var(--line-2);border-radius:var(--r-s);padding:8px;margin-top:0;box-shadow:0 12px 28px rgba(0,0,0,.45)}
+  .bhead .title:hover{color:var(--accent)}
+}
+.footlink{background:none;border:0;color:var(--faint);font-size:12px;cursor:pointer;text-decoration:underline;padding:8px}
+</style>
+</head>
+<body>
+<div id="boot"><div class="box"><div class="muted">Načítám</div></div></div>
+<div id="app"></div>
+<script>
+window.EM_APP = "em-admin";
+/*__COMMON_JS__*/
+
+const LV = { read: "Čtení", edit: "Editace", full: "Plná správa", admin: "Správce" };
+const LVN = { read: 1, edit: 2, full: 3, admin: 4 };
+const S = { me: null, isAdmin: false, view: "projects", projects: [], limit: 10, pid: null, P: null, users: [], sync: null,
+  open: { block: {}, task: {}, tdet: {}, bdet: {}, names: {}, acks: {}, newBlock: false, person: {}, projMenu: false, newPerson: false }, queue: Promise.resolve() };
+const can = (min) => S.P && LVN[S.P.level] >= LVN[min];
+
+// ---------------------------------------------------------------- data
+async function loadProjects() { const r = await api("GET", "/api/v1/admin/projects"); S.projects = r.projects; S.limit = r.limit; }
+async function loadProject() { if (!S.pid) { S.P = null; return; } S.P = await api("GET", "/api/v1/admin/projects/" + S.pid); }
+async function loadUsers() { S.users = (await api("GET", "/api/v1/admin/users")).users; }
+async function refreshAll() { await Promise.all([loadProjects(), S.pid ? loadProject() : null, S.P && LVN[S.P.level] >= 3 ? loadUsers() : null]); }
+
+// zápis do projektu: po jednom, s revizí, po úspěchu načte aktuální stav
+function mut(method, path, body, okMsg) {
+  const run = async () => {
+    const base = S.P ? S.P.project.draft_revision : null;
+    let url = "/api/v1/admin" + path;
+    if (method === "DELETE") url += (url.includes("?") ? "&" : "?") + "base=" + base;
+    else if (body && !("base" in body) && base != null) body = { ...body, base };
+    try {
+      const r = await api(method, url, method === "DELETE" ? undefined : body, { retries: 1 });
+      if (okMsg) toast(okMsg, "ok");
+      return r;
+    } catch (e) {
+      if (e.status === 409 && e.data.error === "conflict") toast("Projekt mezitím upravil někdo jiný. Načetla se aktuální verze, zkontrolujte změnu.", "err", 7000);
+      else toast(e.message, "err");
+      throw e;
+    } finally {
+      try { await Promise.all([S.pid ? loadProject() : null, loadProjects()]); } catch (e) { Log.add("načtení", e.message, true); }
+      render();
+    }
+  };
+  const p = S.queue.then(run, run);
+  S.queue = p.catch(() => {});
+  return p;
+}
+function membersPayload(change) {
+  // celý seznam členů projektu s jednou změnou
+  const list = S.P.members.map((m) => ({ user_id: m.user_id, is_team_member: !!m.is_team_member, manager_level: m.manager_level || null }));
+  if (change) {
+    const i = list.findIndex((m) => m.user_id === change.user_id);
+    if (change.remove) { if (i >= 0) list.splice(i, 1); }
+    else if (i >= 0) Object.assign(list[i], change);
+    else list.push({ is_team_member: true, manager_level: null, ...change });
+  }
+  return list.filter((m) => m.is_team_member || m.manager_level);
+}
+
+// ---------------------------------------------------------------- kostra
+function syncState() {
+  if (S.sync) return S.sync;
+  const dirty = S.projects.filter((p) => p.dirty).length;
+  return dirty ? { c: "red", t: "Nesynchronizováno" + (dirty > 1 ? ` (${dirty})` : "") } : { c: "green", t: "Synchronizováno" };
+}
+function tabs() { return [["projects", "Projekty", ICON.folder], ["manage", "Správa", ICON.check], ...(S.isAdmin ? [["settings", "Nastavení", ICON.gear]] : [])]; }
+function shell(content) {
+  const st = syncState();
+  const anyDirty = S.projects.some((p) => p.dirty);
+  return `<header class="top"><div class="bar">
+      <div class="brand"><span class="n">EVENT MANAGER</span></div>
+      <nav class="toptabs" style="margin-left:16px">${tabs().map(([k, l]) => `<button data-nav="${k}" class="${S.view === k ? "on" : ""}">${l}</button>`).join("")}</nav>
+      <div class="grow"></div>
+      <span class="sync ${st.c}" id="syncPill" title="Stav publikace"><span class="dot"></span>${esc(st.t)}</span>
+      ${S.isAdmin ? `<button class="btn primary hide-phone" id="pubAll" ${anyDirty && !S.sync ? "" : "disabled"}>Publikovat vše</button>` : ""}
+    </div></header>
+    <main class="wrap">${content}</main>
+    <footer class="foot">EventManager, created by Martin Hejhal, 2026, v${VERSION}${S.isAdmin ? "" : `<br><button class="footlink" id="footLog">Log</button>`}</footer>
+    <nav class="tabs">${tabs().map(([k, l, ic]) => `<button data-nav="${k}" class="${S.view === k ? "on" : ""}">${ic}<span>${l}</span></button>`).join("")}</nav>`;
+}
+
+function render() {
+  const keepScroll = window.scrollY;
+  const ae = document.activeElement; const focusId = ae && ae.id;
+  let html = "";
+  if (S.view === "projects") html = viewProjects();
+  else if (S.view === "manage") html = viewManage();
+  else html = viewSettings();
+  document.body.classList.add("has-tabs");
+  $("#app").innerHTML = shell(html);
+  window.scrollTo(0, keepScroll);
+  bindCommon();
+  if (S.view === "projects") bindProjects();
+  if (S.view === "manage") bindManage();
+  if (S.view === "settings") bindSettings();
+  if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
+}
+
+async function select(pid) {
+  S.pid = pid; S.P = null; S.open.projMenu = false; S.open.newPerson = false;
+  try { localStorage.setItem(PREFIX + "pid", pid || ""); } catch (e) {}
+  render();
+  try { await loadProject(); if (S.P && LVN[S.P.level] >= 3) await loadUsers(); }
+  catch (e) { toast(e.message, "err"); S.pid = null; S.P = null; }
+  render();
+}
+function go(view, pid) {
+  if (view === "settings" && !S.isAdmin) view = "projects";
+  S.view = view;
+  const h = "#/" + view;
+  if (location.hash !== h) history.replaceState(null, "", h);
+  window.scrollTo(0, 0);
+  if (pid) return select(pid);
+  if (view !== "settings" && (!S.pid || !S.projects.some((p) => p.id === S.pid))) {
+    const first = S.projects[0]; if (first) return select(first.id);
+    S.pid = null; S.P = null;
+  }
+  if (view !== "settings" && S.pid && !S.P) return select(S.pid);
+  render();
+}
+function bindCommon() {
+  $$("[data-nav]").forEach((b) => (b.onclick = () => go(b.dataset.nav)));
+  if ($("#pubAll")) $("#pubAll").onclick = publishAll;
+  if ($("#footLog")) $("#footLog").onclick = () => modal(`<h2>Log</h2>${logCard()}<div class="row end" style="margin-top:16px"><button class="btn" data-close>Zavřít</button></div>`, (m) => Log.render($("[data-log]", m)));
+}
+async function publishAll() {
+  S.sync = { c: "busy", t: "Publikuji" }; render();
+  try {
+    const r = await api("POST", "/api/v1/admin/publish-all", {}, { retries: 0 });
+    S.sync = null; await refreshAll();
+    toast(r.published.length ? `Publikováno: ${r.published.length} ${plural(r.published.length, "projekt", "projekty", "projektů")}` : "Není co publikovat", "ok");
+  } catch (e) { S.sync = { c: "err", t: "Chyba publikace" }; toast(e.message, "err"); setTimeout(() => { S.sync = null; render(); }, 5000); }
+  render();
+}
+async function publishOne() {
+  S.sync = { c: "busy", t: "Publikuji" }; render();
+  try { await api("POST", `/api/v1/admin/projects/${S.pid}/publish`, {}, { retries: 0 }); S.sync = null; toast("Projekt publikován", "ok"); }
+  catch (e) { S.sync = null; toast(e.status === 409 ? "Během publikace se projekt změnil. Zkuste publikovat znovu." : e.message, "err"); }
+  await refreshAll().catch(() => {}); render();
+}
+
+// ---------------------------------------------------------------- souhrn projektu (sdílený)
+function summary() {
+  const P = S.P, pr = P.project;
+  const st = Object.fromEntries(P.status.map((s) => [s.task_id, s]));
+  const open = P.tasks.filter((t) => !(st[t.id] && st[t.id].completed_at)).length;
+  const problems = P.tasks.filter((t) => st[t.id] && st[t.id].problem_at && !st[t.id].completed_at).length;
+  const pubTeam = P.published_team || [];
+  const seen = new Set(P.views.filter((v) => v.seen_revision === pr.published_revision).map((v) => v.user_id));
+  const seenN = pubTeam.filter((u) => seen.has(u)).length;
+  return `<span class="sync ${pr.dirty ? "red" : "green"}"><span class="dot"></span>${pr.dirty ? "Nesynchronizováno" : "Synchronizováno"}</span>
+    ${S.isAdmin ? "" : `<span class="tag">${LV[P.level]}</span>`}
+    <span class="tag ${open ? "" : "green"}">${P.tasks.length ? (open ? `Zbývá ${open} ${plural(open, "úkol", "úkoly", "úkolů")}` : "Vše splněno") : "0 úkolů"}</span>
+    ${problems ? `<span class="tag red">${ICON.flag}${problems} ${plural(problems, "problém", "problémy", "problémů")}</span>` : ""}
+    ${pr.published_revision ? `<span class="tag ${seenN === pubTeam.length ? "green" : "amber"}">${ICON.eye}Aktuální verzi má ${seenN}/${pubTeam.length}</span>` : `<span class="tag amber">Nepublikováno – tým nic nevidí</span>`}`;
+}
+
+// ---------------------------------------------------------------- záložka Projekty
+function viewProjects() {
+  const n = S.projects.length;
+  const list = `<div class="card"><div class="card-head"><h2 class="title">Projekty</h2><span class="tag">${n}/${S.limit}</span></div>
+    ${S.isAdmin ? `<div class="row" style="margin-top:12px"><input id="newProj" placeholder="Název nového projektu" maxlength="120" style="flex:1 1 160px">
+      <button class="btn primary" id="addProj" ${n >= S.limit ? "disabled" : ""}>+ Nový</button></div>
+      ${n >= S.limit ? `<p class="small" style="color:var(--amber);margin:8px 0 0">Limit ${S.limit} aktivních projektů. Nejdřív některý archivujte.</p>` : ""}` : ""}
+    ${n ? `<div class="plist" id="plist">${S.projects.map((p) => `<div class="pitem ${p.id === S.pid ? "on" : ""}" data-id="${p.id}" data-sel="${p.id}">
+        ${S.isAdmin ? `<button class="grip" data-grip aria-label="Přesunout">${ICON.grip}</button>` : ""}
+        <div class="body"><div class="nm">${esc(p.name)}</div>
+          <div class="sub"><span class="dot ${p.dirty ? "red" : "green"}" title="${p.dirty ? "Nesynchronizováno" : "Synchronizováno"}"></span>
+            <span class="tiny muted">${p.tasks_total ? (p.tasks_open ? `zbývá ${p.tasks_open} z ${p.tasks_total}` : "vše splněno") : "0 úkolů"}</span>
+            ${p.problems ? `<span class="tag red">${ICON.flag}${p.problems}</span>` : ""}
+            ${S.isAdmin ? "" : `<span class="tiny faint">${LV[p.level]}</span>`}</div></div></div>`).join("")}</div>`
+      : `<div class="empty">${S.isAdmin ? "Zatím tu není žádný projekt." : "Nemáte svěřený žádný projekt."}</div>`}
+    ${S.isAdmin && S.projects.some((p) => p.dirty) ? `<div class="row" style="margin-top:12px"><button class="btn" id="pubAllPhone" style="flex:1">Publikovat vše</button></div>` : ""}
+  </div>`;
+  let detail = "";
+  if (S.pid && !S.P) detail = `<div class="card"><div class="empty">Načítám projekt</div></div>`;
+  else if (S.P) detail = projectSummaryCard() + teamCard();
+  return `<div class="split"><div>${list}</div><div>${detail}</div></div>`;
+}
+
+function projectSummaryCard() {
+  const pr = S.P.project;
+  return `<div class="card">
+    <div class="card-head"><h2 class="title">${esc(pr.name)}</h2>
+      <div class="iconpair"><button class="icon-btn" id="reload" title="Aktualizovat" aria-label="Aktualizovat">${ICON.refresh}</button>${can("full") ? `<button class="icon-btn ${S.open.projMenu ? "on" : ""}" id="projMenu" title="Nastavení projektu" aria-label="Nastavení projektu">${ICON.gear}</button>` : ""}</div></div>
+    <div class="stats">${summary()}</div>
+    <div class="row" style="margin-top:16px">
+      ${can("full") ? `<button class="btn primary" id="publish" ${pr.dirty && !S.sync ? "" : "disabled"}>Publikovat projekt</button>` : ""}
+      <button class="btn" id="toManage">Otevřít správu</button>
+      ${pr.published_at ? `<span class="tiny faint">Publikováno ${esc(fmtTime(pr.published_at))}</span>` : ""}</div>
+    ${S.open.projMenu && can("full") ? `<div class="sep"></div>
+      <div class="row"><input id="projName" value="${esc(pr.name)}" maxlength="120" style="flex:1 1 200px" aria-label="Název projektu"><button class="btn" id="saveName">Uložit název</button></div>
+      ${S.isAdmin ? `<div class="row" style="margin-top:12px"><button class="btn" id="export">Export JSON a TXT</button><button class="btn danger" id="archive">Archivovat</button></div>` : ""}` : ""}
+  </div>`;
+}
+
+function seenTag(m) {
+  const P = S.P, pr = P.project;
+  if (!m.is_team_member) return `<span class="tag">Jen vedoucí</span>`;
+  if (!pr.published_revision) return `<span class="tag">Nepublikováno</span>`;
+  if (!(P.published_team || []).includes(m.user_id)) return `<span class="tag amber">Čeká na publikaci</span>`;
+  const v = P.views.find((x) => x.user_id === m.user_id);
+  if (!v) return `<span class="tag red">Ještě neotevřel(a)</span>`;
+  return v.seen_revision === pr.published_revision ? `<span class="tag green">${ICON.check}Má aktuální verzi</span>` : `<span class="tag amber">Nemá aktuální verzi</span>`;
+}
+
+function teamCard() {
+  const P = S.P;
+  const userMap = Object.fromEntries(S.users.map((u) => [u.id, u]));
+  const members = [...P.members].sort((a, b) => (b.manager_level ? 1 : 0) - (a.manager_level ? 1 : 0) || a.display_name.localeCompare(b.display_name, "cs"));
+  const editable = can("full");
+  const teamN = P.members.filter((m) => m.is_team_member).length;
+  let h = `<div class="card"><div class="card-head"><h3 class="title">Tým a oprávnění</h3><span class="tag">${teamN} ${plural(teamN, "člen", "členové", "členů")}</span></div>`;
+  if (!members.length) h += `<p class="muted small" style="margin:12px 0 0">Projekt zatím nemá tým.</p>`;
+  h += `<div style="margin-top:8px">${members.map((m) => {
+    const u = userMap[m.user_id] || {};
+    const open = S.open.person[m.user_id] && S.isAdmin;
+    return `<div class="member" data-u="${m.user_id}">
+      <div class="top"><div class="nm">${esc(m.display_name)}${m.active ? "" : ' <span class="tag red">neaktivní</span>'}</div>
+        ${S.isAdmin && u.access_code ? `<span class="code" title="Kód pro Team">${esc(u.access_code)}</span>` : ""}
+        ${seenTag(m)}
+        ${S.isAdmin ? `<button class="icon-btn ${open ? "on" : ""}" data-pset="${m.user_id}" title="Údaje člověka" aria-label="Údaje člověka">${ICON.gear}</button>` : ""}</div>
+      <div class="line"><div class="act"><span>Naposledy otevřel(a): ${m.last_seen_at ? esc(fmtTime(m.last_seen_at)) : "nikdy"}</span><span>Přihlášení kódem: ${m.last_login_at ? esc(fmtTime(m.last_login_at)) : "nikdy"}</span></div>
+      ${editable ? `<div class="ctl">
+        <label class="switch"><input type="checkbox" data-team="${m.user_id}" ${m.is_team_member ? "checked" : ""}><span class="sl"></span>Člen týmu</label>
+        ${S.isAdmin ? `<div class="seg" data-lvl="${m.user_id}">${[["", "Není vedoucí"], ["read", "Čtení"], ["edit", "Editace"], ["full", "Plná"]].map(([k, l]) =>
+          `<button data-v="${k}" class="${(m.manager_level || "") === k ? "on" : ""}" ${k && !u.email ? 'disabled title="Vedoucí potřebuje e-mail"' : ""}>${l}</button>`).join("")}</div>`
+          : (m.manager_level ? `<span class="tag">Vedoucí: ${LV[m.manager_level]}</span>` : "")}
+        ${!m.manager_level || S.isAdmin ? `<button class="btn small danger" data-remove="${m.user_id}">Odebrat</button>` : ""}
+      </div>` : (m.manager_level ? `<div class="ctl"><span class="tag">Vedoucí: ${LV[m.manager_level]}</span></div>` : "")}</div>
+      ${open ? personEditor(u) : ""}
+    </div>`; }).join("")}</div>`;
+  if (editable) {
+    h += `<div class="sep"></div><label class="field"><span>Přidat do týmu</span><input id="addSearch" placeholder="Hledat jméno" autocomplete="off"></label>
+      <div class="results" id="addResults"></div>`;
+    if (S.isAdmin) h += S.open.newPerson
+      ? `<div class="pedit stack"><h3>Nový člověk</h3>
+          <div class="grid2"><label class="field"><span>Jméno nebo přezdívka</span><input id="npName" maxlength="120"></label>
+            <label class="field"><span>E-mail (jen pro vedoucí)</span><input id="npEmail" type="email" inputmode="email" autocomplete="off"></label></div>
+          <div class="row end"><button class="btn" id="npCancel">Zrušit</button><button class="btn primary" id="npAdd">Založit a přidat do týmu</button></div></div>`
+      : `<div class="row" style="margin-top:12px"><button class="btn" id="npOpen">+ Nový člověk</button></div>`;
+    if (S.isAdmin) h += `<p class="tiny faint" style="margin:12px 0 0">Vedoucím lze nastavit jen člověka s e-mailem. E-mail musí být povolený i v Cloudflare Access.</p>`;
+  }
+  return h + `</div>`;
+}
+function personEditor(u) {
+  if (!u.id) return "";
+  return `<div class="pedit stack" data-pedit="${u.id}">
+    <div class="grid2"><label class="field"><span>Jméno</span><input data-f="name" value="${esc(u.display_name)}" maxlength="120"></label>
+      <label class="field"><span>E-mail</span><input data-f="email" type="email" value="${esc(u.email || "")}"></label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-f="active" ${u.active ? "checked" : ""} ${u.id === S.me.id ? "disabled" : ""}><span class="sl"></span>Aktivní</label>
+      <label class="switch"><input type="checkbox" data-f="admin" ${u.is_admin ? "checked" : ""} ${u.id === S.me.id ? "disabled" : ""}><span class="sl"></span>Správce</label></div>
+    <div class="row"><button class="btn danger" data-pcode="${u.id}">Nový kód</button><div style="flex:1"></div>
+      <button class="btn" data-pclose="${u.id}">Zavřít</button><button class="btn primary" data-psave="${u.id}">Uložit</button></div>
+    <p class="tiny faint" style="margin:0">Údaje platí ve všech projektech. Nový kód okamžitě odhlásí všechna zařízení. Deaktivace zablokuje Team i Admin.</p>
+  </div>`;
+}
+
+function bindProjects() {
+  $$("[data-sel]").forEach((c) => (c.onclick = (e) => { if (e.target.closest("[data-grip]")) return; if (c.dataset.sel !== S.pid) select(c.dataset.sel); }));
+  if ($("#pubAllPhone")) $("#pubAllPhone").onclick = publishAll;
+  if ($("#addProj")) {
+    const add = async () => {
+      const name = $("#newProj").value.trim(); if (!name) { $("#newProj").focus(); return; }
+      try { const r = await api("POST", "/api/v1/admin/projects", { name }); toast("Projekt založen", "ok"); await loadProjects(); select(r.id); }
+      catch (e) { toast(e.message, "err"); }
+    };
+    $("#addProj").onclick = add;
+    $("#newProj").onkeydown = (e) => { if (e.key === "Enter") add(); };
+  }
+  if (S.isAdmin && $("#plist")) sortable($("#plist"), ".pitem", "[data-grip]", async (ids) => {
+    try { await api("PUT", "/api/v1/admin/order", { type: "projects", ids }); } catch (e) { toast(e.message, "err"); }
+    await loadProjects(); render();
+  });
+  if (!S.P) return;
+  bindSummary();
+  // tým
+  $$("[data-team]").forEach((sw) => (sw.onchange = () => {
+    const uid = sw.dataset.team; const m = S.P.members.find((x) => x.user_id === uid);
+    if (!sw.checked && !m.manager_level) { sw.checked = true; toast("Pro úplné odebrání použijte Odebrat.", "err"); return; }
+    mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: uid, is_team_member: sw.checked }) }, sw.checked ? "Přidán(a) do týmu" : "Už není člen týmu").catch(() => {});
+  }));
+  $$("[data-lvl] button").forEach((b) => (b.onclick = () => {
+    const uid = b.parentElement.dataset.lvl; const lvl = b.dataset.v || null;
+    mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: uid, manager_level: lvl }) }, lvl ? `Vedoucí: ${LV[lvl]}` : "Už není vedoucí").catch(() => {});
+  }));
+  $$("[data-remove]").forEach((b) => (b.onclick = () => armed(b, "Opravdu odebrat?", () =>
+    mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: b.dataset.remove, remove: true }) }, "Odebráno z projektu").catch(() => {}))));
+  const search = $("#addSearch");
+  if (search) {
+    const show = () => {
+      const q = search.value.trim().toLowerCase();
+      const inP = new Set(S.P.members.map((m) => m.user_id));
+      const list = S.users.filter((u) => u.active && !inP.has(u.id) && (!q || u.display_name.toLowerCase().includes(q))).slice(0, 30);
+      $("#addResults").innerHTML = q || document.activeElement === search
+        ? (list.map((u) => `<button class="result" data-add="${u.id}"><span class="nm">${esc(u.display_name)}</span><span class="tiny muted">Přidat</span></button>`).join("")
+          || `<span class="small muted">Nikdo nenalezen.${S.isAdmin ? " Založte nového člověka." : ""}</span>`) : "";
+      $$("[data-add]").forEach((b) => (b.onmousedown = (e) => e.preventDefault(), b.onclick = () =>
+        mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: b.dataset.add, is_team_member: true }) }, "Přidán(a) do týmu").catch(() => {})));
+    };
+    search.oninput = show; search.onfocus = show;
+    search.onblur = () => setTimeout(() => { if ($("#addResults") && document.activeElement !== search) $("#addResults").innerHTML = ""; }, 150);
+  }
+  if ($("#npOpen")) $("#npOpen").onclick = () => { S.open.newPerson = true; render(); $("#npName").focus(); };
+  if ($("#npCancel")) $("#npCancel").onclick = () => { S.open.newPerson = false; render(); };
+  if ($("#npAdd")) {
+    $("#npAdd").onclick = async () => {
+      const name = $("#npName").value.trim(); if (!name) { $("#npName").focus(); return; }
+      try {
+        const r = await api("POST", "/api/v1/admin/users", { display_name: name, email: $("#npEmail").value.trim() || null });
+        await loadUsers();
+        await mut("PUT", `/projects/${S.pid}/members`, { members: membersPayload({ user_id: r.user.id, is_team_member: true }) });
+        S.open.newPerson = false; render();
+        toast(`${r.user.display_name} má kód ${r.user.access_code}`, "ok", 7000);
+      } catch (e) { toast(e.message, "err"); }
+    };
+    $("#npName").onkeydown = (e) => { if (e.key === "Enter") $("#npAdd").click(); };
+  }
+  $$("[data-pset]").forEach((b) => (b.onclick = () => { S.open.person[b.dataset.pset] = !S.open.person[b.dataset.pset]; render(); }));
+  $$("[data-pclose]").forEach((b) => (b.onclick = () => { S.open.person[b.dataset.pclose] = false; render(); }));
+  $$("[data-psave]").forEach((b) => (b.onclick = async () => {
+    const id = b.dataset.psave; const box = $(`[data-pedit="${id}"]`);
+    try {
+      await api("PATCH", "/api/v1/admin/users/" + id, { display_name: $("[data-f=name]", box).value, email: $("[data-f=email]", box).value.trim() || null,
+        active: $("[data-f=active]", box).checked, is_admin: $("[data-f=admin]", box).checked });
+      S.open.person[id] = false; await Promise.all([loadUsers(), loadProject()]); render(); toast("Uloženo", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  }));
+  $$("[data-pcode]").forEach((b) => (b.onclick = () => armed(b, "Opravdu nový kód?", async () => {
+    try { const r = await api("POST", `/api/v1/admin/users/${b.dataset.pcode}/code`, {}); await loadUsers(); render(); toast("Nový kód: " + r.access_code, "ok", 7000); }
+    catch (e) { toast(e.message, "err"); }
+  })));
+}
+function bindSummary() {
+  if ($("#reload")) $("#reload").onclick = async () => { try { await refreshAll(); render(); toast("Aktualizováno"); } catch (e) { toast(e.message, "err"); } };
+  if ($("#projMenu")) $("#projMenu").onclick = () => { S.open.projMenu = !S.open.projMenu; render(); };
+  if ($("#publish")) $("#publish").onclick = publishOne;
+  if ($("#toManage")) $("#toManage").onclick = () => go("manage");
+  if ($("#saveName")) $("#saveName").onclick = () => mut("PATCH", `/projects/${S.pid}`, { name: $("#projName").value }, "Název uložen").catch(() => {});
+  if ($("#export")) $("#export").onclick = () => exportProject(false).catch(() => {});
+  if ($("#archive")) $("#archive").onclick = archiveFlow;
+}
+
+// ---------------------------------------------------------------- záložka Správa
+function nameMap() { return Object.fromEntries(S.P.members.map((m) => [m.user_id, m.display_name])); }
+function viewManage() {
+  if (!S.projects.length) return `<div class="card"><div class="empty">Zatím tu není žádný projekt. Založte ho v záložce Projekty.</div></div>`;
+  const sel = S.projects.length <= 4
+    ? `<div class="seg" id="mSel">${S.projects.map((p) => `<button data-p="${p.id}" class="${p.id === S.pid ? "on" : ""}"><span class="dot ${p.dirty ? "red" : "green"}" style="margin-right:8px;vertical-align:middle;width:8px;height:8px"></span>${esc(p.name)}</button>`).join("")}</div>`
+    : `<select id="mSel2" aria-label="Projekt">${S.projects.map((p) => `<option value="${p.id}" ${p.id === S.pid ? "selected" : ""}>${p.dirty ? "● " : ""}${esc(p.name)}</option>`).join("")}</select>`;
+  let h = `<div class="card mhead"><div class="mrow">${sel}
+    ${S.P ? `<div class="mstats">${summary()}</div>
+      <div class="mact">
+        <button class="icon-btn" id="reload" title="Aktualizovat" aria-label="Aktualizovat">${ICON.refresh}</button>
+        ${can("full") ? `<button class="btn primary" id="publish" title="${S.P.project.published_at ? "Naposledy publikováno " + esc(fmtTime(S.P.project.published_at)) : "Zatím nepublikováno"}" ${S.P.project.dirty && !S.sync ? "" : "disabled"}>Publikovat</button>` : ""}</div>` : ""}
+  </div></div>`;
+  if (!S.P) return h + `<div class="card"><div class="empty">Načítám projekt</div></div>`;
+  const st = Object.fromEntries(S.P.status.map((s) => [s.task_id, s]));
+  const names = nameMap();
+  h += S.P.blocks.length ? `<div class="bgrid" id="blist">${S.P.blocks.map((b) => blockCard(b, st, names)).join("")}</div>`
+    : `<div class="card"><div class="empty">Projekt zatím nemá žádný organizační blok.</div></div>`;
+  if (can("edit")) h += S.open.newBlock
+    ? `<div class="card"><h3>Nový blok</h3><div class="stack" style="margin-top:12px">
+        <label class="field"><span>Název</span><input id="nbName" maxlength="120"></label>
+        <label class="field"><span>Týmové instrukce (vidí členové bloku)</span><textarea id="nbInstr" maxlength="5000"></textarea></label>
+        <label class="field"><span>Interní poznámky (jen správce a vedoucí)</span><textarea id="nbNotes" maxlength="5000"></textarea></label>
+        <div class="row end"><button class="btn" id="nbCancel">Zrušit</button><button class="btn primary" id="nbSave">Založit blok</button></div></div></div>`
+    : `<div class="row" style="margin-top:16px"><button class="btn" id="nbOpen">+ Nový blok</button></div>`;
+  return h;
+}
+
+function blockCard(b, st, names) {
+  const ob = S.open.block[b.id];
+  const tasks = S.P.tasks.filter((t) => t.block_id === b.id);
+  const team = tasks.filter((t) => t.visibility === "team"), internal = tasks.filter((t) => t.visibility === "admin");
+  const rem = tasks.filter((t) => !(st[t.id] && st[t.id].completed_at)).length;
+  const editable = can("edit");
+  const det = `<p class="tiny muted" style="margin:0">${b.members.length ? b.members.map((u) => esc(names[u] || "?")).join(", ") : "Blok nemá členy"}</p>
+    ${b.team_instructions ? `<div class="instr pre" style="margin-top:8px"><div class="label" style="margin-bottom:4px">Týmové instrukce</div>${esc(b.team_instructions)}</div>` : ""}
+    ${b.admin_notes ? `<div class="instr internal pre" style="margin-top:8px"><div class="label" style="margin-bottom:4px">Interní poznámky</div>${esc(b.admin_notes)}</div>` : ""}`;
+  let h = `<div class="card block" data-id="${b.id}">
+    <div class="bhead"><div class="card-head">
+      ${editable ? `<button class="grip" data-bgrip aria-label="Přesunout blok">${ICON.grip}</button>` : ""}
+      <h3 class="title" data-bdet="${b.id}" title="Detail bloku">${esc(b.name)}</h3>
+      <span class="tag ${rem ? "" : "green"}">${tasks.length ? (rem ? `zbývá ${rem}` : "hotovo") : "0 úkolů"}</span>
+      ${editable ? `<button class="icon-btn ${ob ? "on" : ""}" data-bset="${b.id}" title="Nastavení bloku" aria-label="Nastavení bloku">${ICON.gear}</button>` : ""}
+    </div>${ob && editable ? "" : `<div class="bdet ${S.open.bdet[b.id] ? "show" : ""}">${det}</div>`}</div>`;
+  if (ob && editable) {
+    const tm = S.P.members.filter((m) => m.is_team_member);
+    h += `<div class="sep"></div><div class="stack">
+      <label class="field"><span>Název</span><input data-f="name" value="${esc(b.name)}" maxlength="120"></label>
+      <label class="field"><span>Týmové instrukce (vidí členové bloku)</span><textarea data-f="team_instructions" maxlength="5000">${esc(b.team_instructions)}</textarea></label>
+      <label class="field"><span>Interní poznámky (jen správce a vedoucí)</span><textarea data-f="admin_notes" maxlength="5000">${esc(b.admin_notes)}</textarea></label>
+      <div class="field"><span>Členové bloku</span>
+        ${tm.length ? `<div class="chips" data-bmem>${tm.map((m) => `<button class="chip ${b.members.includes(m.user_id) ? "on" : ""}" data-u="${m.user_id}">${esc(m.display_name)}</button>`).join("")}</div>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-chipall>Všichni</button><button class="btn small" data-chipnone>Nikdo</button></div>`
+        : `<span class="small muted">Nejdřív nastavte tým v záložce Projekty.</span>`}</div>
+      <div class="row">${can("full") ? `<button class="btn danger" data-bdel="${b.id}">Smazat blok</button>` : ""}<div style="flex:1"></div>
+        <button class="btn" data-bclose="${b.id}">Zavřít</button><button class="btn primary" data-bsave="${b.id}">Uložit blok</button></div>
+    </div>`;
+  }
+  h += `<div class="tasks" data-group="team" data-block="${b.id}">${team.map((t) => taskRow(t, st[t.id], names, b)).join("")}</div>`;
+  if (!team.length) h += `<p class="small muted" style="margin:8px 0 0">Žádné týmové úkoly.</p>`;
+  if (internal.length) h += `<div class="divider">Interní úkoly</div><div class="tasks" data-group="admin" data-block="${b.id}">${internal.map((t) => taskRow(t, st[t.id], names, b)).join("")}</div>`;
+  if (editable) h += `<div class="addrow" data-add="${b.id}">
+      <input placeholder="Nový úkol (přiřadí se všem v bloku)" maxlength="1000" data-newtask aria-label="Text nového úkolu">
+      <div class="seg" data-newvis><button data-v="team" class="${(S.open.newVis || {})[b.id] === "admin" ? "" : "on"}">Týmový</button><button data-v="admin" class="${(S.open.newVis || {})[b.id] === "admin" ? "on" : ""}">Interní</button></div>
+      <button class="btn" data-addtask="${b.id}">Přidat</button></div>`;
+  return h + `</div>`;
+}
+
+function taskRow(t, s, names, b) {
+  const editable = can("edit");
+  const done = !!(s && s.completed_at);
+  const pub = S.P.published[t.id];
+  const meta = [];
+  if (t.due_at) meta.push(`<span class="tag">${ICON.clock}${esc(fmtDue(t.due_at))}</span>`);
+  if (t.visibility === "team") {
+    meta.push(`<button class="tag linkbtn" data-tnames="${t.id}" title="Přiřazení lidé">${ICON.person}${t.members.length}</button>`);
+    if (pub) {
+      const ackSet = new Set(S.P.acks.filter((a) => a.task_id === t.id && a.content_revision === pub.content_revision).map((a) => a.user_id));
+      const n = pub.members.filter((u) => ackSet.has(u)).length;
+      meta.push(`<button class="tag linkbtn ${n === pub.members.length ? "green" : "amber"}" data-tacks="${t.id}">A ${n}/${pub.members.length}</button>`);
+    }
+  }
+  if (!pub) meta.push(`<span class="tag amber">Nepublikováno</span>`);
+  else if (pub.content_revision !== t.content_revision) meta.push(`<span class="tag amber">Nové znění čeká na publikaci</span>`);
+  if (done) meta.push(`<span class="tag green">${ICON.check}${esc(names[s.completed_by] || "Správce")} ${esc(fmtTime(s.completed_at))}</span>`);
+  if (s && s.problem_at && !done) meta.push(`<span class="tag red">${ICON.flag}Problém · ${esc(names[s.problem_by] || "?")} ${esc(fmtTime(s.problem_at))}</span>${editable ? `<button class="btn small" data-resolve="${t.id}">Vyřešeno</button>` : ""}`);
+  let extra = "", names2 = "";
+  if (S.open.names[t.id]) names2 += `<div class="names">Přiřazeno: ${t.members.length ? t.members.map((u) => esc(names[u] || "?")).join(", ") : "nikomu"}</div>`;
+  if (S.open.acks[t.id] && pub) {
+    const ackSet = new Set(S.P.acks.filter((a) => a.task_id === t.id && a.content_revision === pub.content_revision).map((a) => a.user_id));
+    const miss = pub.members.filter((u) => !ackSet.has(u));
+    names2 += `<div class="names">${miss.length ? "Neakceptovali: " + miss.map((u) => esc(names[u] || "?")).join(", ") : "Všichni akceptovali."}</div>`;
+  }
+  if (S.open.task[t.id] && editable) {
+    const [d, tm] = (t.due_at || "").split("T");
+    extra += `<div class="edit stack" data-tedit="${t.id}">
+      <label class="field"><span>Text úkolu</span><textarea data-f="content" maxlength="1000">${esc(t.content)}</textarea></label>
+      <div class="grid2"><label class="field"><span>Termín – den (nepovinné)</span><input type="date" data-f="due_d" value="${esc(d || "")}"></label>
+        <label class="field"><span>Čas (nepovinné)</span><input type="time" data-f="due_t" value="${esc(tm || "")}"></label></div>
+      <div class="field"><span>Viditelnost</span><div class="seg" data-vis><button data-v="team" class="${t.visibility === "team" ? "on" : ""}">Týmový</button><button data-v="admin" class="${t.visibility === "admin" ? "on" : ""}">Interní</button></div></div>
+      <div class="field" data-assign ${t.visibility === "admin" ? 'style="display:none"' : ""}><span>Přiřazení (z členů bloku)</span>
+        ${b.members.length ? `<div class="chips">${b.members.map((u) => `<button class="chip ${t.members.includes(u) ? "on" : ""}" data-u="${u}">${esc(names[u] || "?")}</button>`).join("")}</div>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-chipall>Všichni</button><button class="btn small" data-chipnone>Nikdo</button></div>` : `<span class="small muted">Blok nemá členy.</span>`}</div>
+      <div class="row"><button class="btn danger" data-tdel="${t.id}">Smazat úkol</button><div style="flex:1"></div>
+        <button class="btn" data-tclose="${t.id}">Zavřít</button><button class="btn primary" data-tsave="${t.id}">Uložit úkol</button></div>
+    </div>`;
+  }
+  return `<div class="task ${done ? "done" : ""}" data-id="${t.id}">
+    ${editable ? `<button class="grip" data-tgrip aria-label="Přesunout úkol">${ICON.grip}</button>` : ""}
+    <button class="done-sq ${done ? "on" : ""}" data-done="${t.id}" ${editable ? "" : "disabled"} title="${done ? "Znovu otevřít" : "Splnit"}" aria-label="${done ? "Znovu otevřít" : "Splnit"}"><span>${ICON.check}</span></button>
+    <div class="main"><div class="txt" data-tdet="${t.id}" title="Detail úkolu">${!done && s && s.problem_at ? `<span class="pf" title="Problém">${ICON.flag}</span>` : ""}${!pub || pub.content_revision !== t.content_revision ? `<span class="ud" title="Čeká na publikaci"></span>` : ""}${esc(t.content)}</div>${meta.length || names2 ? `<div class="meta ${S.open.tdet[t.id] ? "show" : ""}">${meta.join("")}${names2}</div>` : ""}${extra}</div>
+    ${editable ? `<button class="icon-btn ${S.open.task[t.id] ? "on" : ""}" data-tset="${t.id}" title="Upravit úkol" aria-label="Upravit úkol">${ICON.gear}</button>` : ""}
+  </div>`;
+}
+
+function chipsVal(box) { return $$(".chip.on", box).map((c) => c.dataset.u); }
+function bindChips(root) {
+  $$(".chip", root).forEach((c) => (c.onclick = () => c.classList.toggle("on")));
+  $$("[data-chipall]", root).forEach((b) => (b.onclick = () => $$(".chip", b.closest(".field")).forEach((c) => c.classList.add("on"))));
+  $$("[data-chipnone]", root).forEach((b) => (b.onclick = () => $$(".chip", b.closest(".field")).forEach((c) => c.classList.remove("on"))));
+}
+
+function bindManage() {
+  $$("#mSel button").forEach((b) => (b.onclick = () => { if (b.dataset.p !== S.pid) select(b.dataset.p); }));
+  if ($("#mSel2")) $("#mSel2").onchange = (e) => select(e.target.value);
+  if (!S.P) return;
+  bindSummary();
+  const P = S.P;
+  if ($("#nbOpen")) $("#nbOpen").onclick = () => { S.open.newBlock = true; render(); $("#nbName").focus(); };
+  if ($("#nbCancel")) $("#nbCancel").onclick = () => { S.open.newBlock = false; render(); };
+  if ($("#nbSave")) $("#nbSave").onclick = () => {
+    const name = $("#nbName").value.trim(); if (!name) { $("#nbName").focus(); return; }
+    mut("POST", `/projects/${S.pid}/blocks`, { name, team_instructions: $("#nbInstr").value, admin_notes: $("#nbNotes").value }, "Blok založen")
+      .then((r) => { S.open.newBlock = false; S.open.block[r.id] = true; render(); }).catch(() => {});
+  };
+  $$("[data-bset]").forEach((b) => (b.onclick = () => { S.open.block[b.dataset.bset] = !S.open.block[b.dataset.bset]; render(); }));
+  $$("[data-bclose]").forEach((b) => (b.onclick = () => { S.open.block[b.dataset.bclose] = false; render(); }));
+  $$(".block").forEach((card) => { const st = card.querySelector(":scope > .stack"); if (st) bindChips(st); });
+  $$("[data-bsave]").forEach((b) => (b.onclick = async () => {
+    const card = b.closest(".block"); const id = b.dataset.bsave;
+    const val = (f) => $(`[data-f=${f}]`, card).value;
+    const blk = P.blocks.find((x) => x.id === id);
+    try {
+      await mut("PATCH", `/blocks/${id}`, { name: val("name"), team_instructions: val("team_instructions"), admin_notes: val("admin_notes") });
+      const box = $("[data-bmem]", card);
+      if (box) { const ids = chipsVal(box); if ([...ids].sort().join() !== [...blk.members].sort().join()) await mut("PUT", `/blocks/${id}/members`, { user_ids: ids }); }
+      S.open.block[id] = false; render(); toast("Blok uložen", "ok");
+    } catch (e) {}
+  }));
+  $$("[data-bdel]").forEach((b) => (b.onclick = () => armed(b, "Opravdu smazat i s úkoly?", () => mut("DELETE", `/blocks/${b.dataset.bdel}`, undefined, "Blok smazán. Z Team zmizí po publikaci.").catch(() => {}))));
+  if (can("edit") && $("#blist")) {
+    sortable($("#blist"), ".block", "[data-bgrip]", (ids) => mut("PUT", "/order", { type: "blocks", parent_id: S.pid, ids }).catch(() => {}));
+    $$(".tasks").forEach((box) => sortable(box, ".task", "[data-tgrip]", () => {
+      const bid = box.dataset.block;
+      const ids = $$(`.tasks[data-block="${bid}"] > .task`).map((x) => x.dataset.id);
+      mut("PUT", "/order", { type: "tasks", parent_id: bid, ids }).catch(() => {});
+    }));
+  }
+  $$("[data-addtask]").forEach((b) => {
+    const row = b.closest(".addrow"); const bid = b.dataset.addtask; const inp = $("[data-newtask]", row);
+    $$("[data-newvis] button", row).forEach((x) => (x.onclick = () => { S.open.newVis = { ...(S.open.newVis || {}), [bid]: x.dataset.v }; $$("[data-newvis] button", row).forEach((y) => y.classList.toggle("on", y === x)); }));
+    const add = () => {
+      const content = inp.value.trim(); if (!content) { inp.focus(); return; }
+      const vis = (S.open.newVis || {})[bid] === "admin" ? "admin" : "team";
+      const blk = P.blocks.find((x) => x.id === bid);
+      inp.value = "";
+      mut("POST", `/blocks/${bid}/tasks`, { content, visibility: vis, user_ids: vis === "team" ? blk.members : [] })
+        .then(() => { const again = $(`[data-add="${bid}"] [data-newtask]`); if (again) again.focus(); }).catch(() => { inp.value = content; });
+    };
+    b.onclick = add;
+    inp.onkeydown = (e) => { if (e.key === "Enter") add(); };
+  });
+  $$("[data-tdet]").forEach((b) => (b.onclick = () => { S.open.tdet[b.dataset.tdet] = !S.open.tdet[b.dataset.tdet]; render(); }));
+  $$("[data-bdet]").forEach((b) => (b.onclick = () => { S.open.bdet[b.dataset.bdet] = !S.open.bdet[b.dataset.bdet]; render(); }));
+  $$("[data-tset]").forEach((b) => (b.onclick = () => { S.open.task[b.dataset.tset] = !S.open.task[b.dataset.tset]; render(); }));
+  $$("[data-tclose]").forEach((b) => (b.onclick = () => { S.open.task[b.dataset.tclose] = false; render(); }));
+  $$("[data-tnames]").forEach((b) => (b.onclick = () => { S.open.names[b.dataset.tnames] = !S.open.names[b.dataset.tnames]; render(); }));
+  $$("[data-tacks]").forEach((b) => (b.onclick = () => { S.open.acks[b.dataset.tacks] = !S.open.acks[b.dataset.tacks]; render(); }));
+  $$("[data-tedit]").forEach((box) => {
+    bindChips(box);
+    $$("[data-vis] button", box).forEach((x) => (x.onclick = () => { $$("[data-vis] button", box).forEach((y) => y.classList.toggle("on", y === x)); $("[data-assign]", box).style.display = x.dataset.v === "admin" ? "none" : ""; }));
+  });
+  $$("[data-tsave]").forEach((b) => (b.onclick = async () => {
+    const id = b.dataset.tsave; const box = $(`[data-tedit="${id}"]`); const t = P.tasks.find((x) => x.id === id);
+    const d = $("[data-f=due_d]", box).value, tm = $("[data-f=due_t]", box).value;
+    if (tm && !d) { toast("K času doplňte i den.", "err"); return; }
+    const vis = $("[data-vis] button.on", box).dataset.v;
+    try {
+      await mut("PATCH", `/tasks/${id}`, { content: $("[data-f=content]", box).value, due_at: d ? (tm ? d + "T" + tm : d) : null, visibility: vis });
+      if (vis === "team") { const chipBox = $(".chips", $("[data-assign]", box)); if (chipBox) { const ids = chipsVal(chipBox); if ([...ids].sort().join() !== [...t.members].sort().join()) await mut("PUT", `/tasks/${id}/members`, { user_ids: ids }); } }
+      S.open.task[id] = false; render(); toast("Úkol uložen", "ok");
+    } catch (e) {}
+  }));
+  $$("[data-tdel]").forEach((b) => (b.onclick = () => armed(b, "Opravdu smazat?", () => mut("DELETE", `/tasks/${b.dataset.tdel}`, undefined, "Úkol smazán. Z Team zmizí po publikaci.").catch(() => {}))));
+  $$("[data-done]").forEach((b) => (b.onclick = () => {
+    const on = b.classList.contains("on");
+    b.classList.toggle("on");
+    mut("POST", `/tasks/${b.dataset.done}/${on ? "reopen" : "complete"}`, {}).catch(() => {});
+  }));
+  $$("[data-resolve]").forEach((b) => (b.onclick = () => mut("POST", `/tasks/${b.dataset.resolve}/resolve`, {}, "Problém označen jako vyřešený").catch(() => {})));
+}
+
+// ---------------------------------------------------------------- export, archivace, import
+async function exportProject(forArchive) {
+  try {
+    const r = await api("GET", `/api/v1/admin/projects/${S.pid}/export`);
+    const d = new Date(); const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const slug = S.P.project.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "projekt";
+    download(`event-manager_${slug}_${stamp}.json`, JSON.stringify(r.json, null, 2), "application/json");
+    setTimeout(() => download(`event-manager_${slug}_${stamp}.txt`, r.txt, "text/plain;charset=utf-8"), 400);
+    Log.add("export", `${S.P.project.name} – ${r.fingerprint.slice(0, 12)}`);
+    if (!forArchive) toast("Export stažen", "ok");
+    return r;
+  } catch (e) { toast(e.message, "err"); throw e; }
+}
+function archiveFlow() {
+  let fp = null;
+  modal(`<h2>Archivovat projekt</h2>
+    <p class="small">Projekt <b>${esc(S.P.project.name)}</b> zmizí z Admin i Team a uvolní místo v limitu. Na serveru nezůstane žádná kopie. Obnovit ho půjde jen ze staženého souboru JSON.</p>
+    <div class="row" style="margin:16px 0"><button class="btn primary" id="arDl">1. Stáhnout JSON a TXT</button></div>
+    <label class="switch"><input type="checkbox" id="arOk" disabled><span class="sl"></span>2. Soubory mám uložené</label>
+    <div class="row end" style="margin-top:16px"><button class="btn" data-close>Zrušit</button><button class="btn danger" id="arGo" disabled>3. Archivovat</button></div>`,
+  (m, close) => {
+    $("#arDl", m).onclick = async () => { try { const r = await exportProject(true); fp = r.fingerprint; $("#arOk", m).disabled = false; toast("Soubory staženy. Zkontrolujte, že je máte.", "ok"); } catch (e) {} };
+    $("#arOk", m).onchange = (e) => { $("#arGo", m).disabled = !e.target.checked; };
+    $("#arGo", m).onclick = (e) => armed(e.currentTarget, "Opravdu archivovat?", async () => {
+      try {
+        await api("POST", `/api/v1/admin/projects/${S.pid}/archive`, { confirm: true, fingerprint: fp }, { retries: 0 });
+        close(); toast("Projekt archivován", "ok"); S.pid = null; S.P = null; await loadProjects(); go("projects");
+      } catch (err) {
+        if (err.status === 409) { fp = null; $("#arOk", m).checked = false; $("#arOk", m).disabled = true; $("#arGo", m).disabled = true; toast("Projekt se od exportu změnil (např. reakce týmu). Stáhněte export znovu.", "err", 7000); }
+        else toast(err.message, "err");
+      }
+    });
+  });
+}
+async function importFlow() {
+  const f = await pickFile(".json,application/json");
+  if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (e) { toast("Soubor není platný JSON.", "err"); return; }
+  if (!data || data.app !== "artimo-event-manager") { toast("Soubor není export Event Manageru.", "err"); return; }
+  const tasks = (data.blocks || []).reduce((a, b) => a + (b.tasks || []).length, 0);
+  const mgrs = (data.members || []).filter((m) => m.manager_level);
+  modal(`<h2>Import projektu</h2>
+    <p><b>${esc(data.project && data.project.name)}</b></p>
+    <p class="small muted">${(data.blocks || []).length} bloků · ${tasks} úkolů · ${(data.members || []).length} lidí · export ${esc(fmtTime(data.exported_at))}</p>
+    ${mgrs.length ? `<label class="switch"><input type="checkbox" id="imMgr"><span class="sl"></span>Obnovit vedoucí (${mgrs.map((m) => esc(m.display_name) + " – " + LV[m.manager_level]).join(", ")})</label>` : ""}
+    <p class="small muted">Projekt se obnoví jako nepublikovaný. Tým ho uvidí až po publikaci.</p>
+    <div id="imErr" class="small" style="color:var(--red)"></div>
+    <div class="row end" style="margin-top:16px"><button class="btn" data-close>Zrušit</button><button class="btn primary" id="imGo">Importovat</button></div>`,
+  (m, close) => {
+    $("#imGo", m).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const r = await api("POST", "/api/v1/admin/projects/import", { data, restore_managers: !!($("#imMgr", m) && $("#imMgr", m).checked) }, { retries: 0 });
+        close(); toast("Projekt importován", "ok"); await loadProjects(); go("projects", r.id);
+      } catch (err) {
+        $("#imGo", m).disabled = false;
+        $("#imErr", m).innerHTML = esc(err.message) + (err.data.missing ? "<br>Chybí: " + err.data.missing.map((x) => esc(x.display_name) + ` (${esc(x.user_id)})`).join(", ") : "");
+      }
+    };
+  });
+}
+
+// ---------------------------------------------------------------- nastavení (jen správce)
+function viewSettings() {
+  return `<div class="card"><h2>Nastavení</h2>
+    <p class="small muted" style="margin:8px 0 0">Přihlášen(a): <b>${esc(S.me.display_name)}</b> (${esc(S.me.email || "")}) · správce</p>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="impProj2" ${S.projects.length >= S.limit ? "disabled" : ""}>Import projektu z JSON</button>
+      <a class="btn" href="/cdn-cgi/access/logout">${ICON.logout}Odhlásit</a></div>
+  </div>
+  <div class="card"><h3>O aplikaci</h3>
+    <p class="small muted" style="margin:8px 0 0">Admin v${VERSION} · server v${esc(S.serverVersion || "?")}. Změny v projektech vidí tým až po publikaci. Reakce týmu (akceptace, splnění, problém) se ukládají hned.</p></div>
+  ${logCard()}`;
+}
+function bindSettings() {
+  Log.render($("[data-log]"));
+  if ($("#impProj2")) $("#impProj2").onclick = importFlow;
+}
+
+// ---------------------------------------------------------------- start
+function route() {
+  const h = location.hash;
+  if (h === "#/manage") return go("manage");
+  if (h === "#/settings" && S.isAdmin) return go("settings");
+  go("projects");
+}
+(async () => {
+  Boot.start();
+  try {
+    await Boot.run("přihlášení", async () => {
+      try { const r = await api("GET", "/api/v1/admin/me", undefined, { retries: 1 }); S.me = r.user; S.isAdmin = r.is_admin; S.serverVersion = r.version; }
+      catch (e) {
+        if (e.status === 403 || e.status === 401) {
+          Boot.done();
+          $("#app").innerHTML = `<div class="wrap" style="max-width:520px;padding-top:15vh"><div class="card"><h2>Přístup odepřen</h2>
+            <p class="muted">${esc(e.message)}</p><p class="small muted">Požádejte správce, aby vám v Event Manageru nastavil roli, nebo se odhlaste a přihlaste jiným e-mailem.</p>
+            <div class="row" style="margin-top:16px"><a class="btn" href="/cdn-cgi/access/logout">Odhlásit</a><button class="btn" onclick="location.reload()">Zkusit znovu</button></div></div>
+            ${logCard()}</div>`;
+          Log.render($("[data-log]"));
+          throw Object.assign(new Error("denied"), { denied: true });
+        }
+        throw e;
+      }
+    }, true);
+    await Boot.run("projekty", loadProjects, true);
+    await Boot.run("předvolby", () => { try { const p = localStorage.getItem(PREFIX + "pid"); if (p && S.projects.some((x) => x.id === p)) S.pid = p; } catch (e) {} });
+    await Boot.run("lidé", () => (S.isAdmin ? loadUsers() : null));
+    await Boot.run("vykreslení", route, true);
+    window.addEventListener("hashchange", route);
+    Boot.done();
+  } catch (e) { if (!e.denied) Boot.fail(e); }
+})();
+</script>
+</body>
+</html>
