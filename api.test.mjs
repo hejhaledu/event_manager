@@ -175,6 +175,27 @@ await A.post(`/projects/${pA}/publish`); base = (await A.get("/projects/" + pA))
 pt = (await P.get("/data")).data.projects[0].blocks[0].tasks.find((t) => t.id === t1);
 ok(pt.acked && pt.due_at === "2026-12-20T16:30", "změna termínu nezruší potvrzení");
 
+// v2.0: odstranění vlastních reakcí z Team
+{
+  const v1 = (await P.get("/version")).data.v;
+  r = await P.post(`/tasks/${t1}/unack`, { project_id: pA });
+  eq(r.data.task.acked, false, "Team: odstranění akceptace");
+  r = await P.post(`/tasks/${t1}/uncomplete`, { project_id: pA });
+  ok(!r.data.task.completed_at, "Team: odstranění splnění");
+  const v2 = (await P.get("/version")).data.v;
+  ok(v1 !== v2, "verze se změní po změně stavu");
+  r = await P.post(`/tasks/${t1}/problem`, { project_id: pA, content_revision: 3 });
+  ok(r.data.task.problem_at, "Team: problém znovu");
+  r = await P.post(`/tasks/${t1}/unproblem`, { project_id: pA });
+  ok(!r.data.task.problem_at, "Team: odstranění problému");
+  r = await J.post(`/tasks/${t3}/uncomplete`, { project_id: pA });
+  eq(r.status, 404, "Team: nelze rušit cizí nepřiřazený úkol");
+  await P.post(`/tasks/${t1}/complete`, { project_id: pA, content_revision: 3 });
+}
+{
+  const pj = (await A.get("/projects/" + pA)).data;
+  ok(Number.isInteger(pj.published[t1].published_in) && pj.published[t1].published_in <= pj.project.published_revision, "published_in u úkolu");
+}
 // reopen / resolve správcem
 r = await A.post(`/tasks/${t1}/reopen`); ok(!r.data.status.completed_at, "znovuotevření");
 

@@ -31,19 +31,23 @@
 .picker[disabled]:active{transform:none}
 .badge{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#E5484D;color:#fff;font-size:12px;font-weight:700;
   display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--bg);font-variant-numeric:tabular-nums}
-.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line-2);border-radius:var(--r-s);background:transparent;color:var(--text);cursor:pointer;text-align:left}
-.opt + .opt{margin-top:8px}
-.opt.on{border-color:var(--accent);background:var(--card-2)}
+.pw{position:relative;min-width:0}
+.dd{position:absolute;left:0;top:calc(100% + 4px);z-index:30;min-width:100%;width:max-content;max-width:min(320px,calc(100vw - 24px));background:var(--card-2);border:1px solid var(--line-2);border-radius:var(--r);
+  padding:4px;box-shadow:0 16px 32px rgba(0,0,0,.5);max-height:60vh;overflow:auto;overscroll-behavior:contain}
+.pw:last-child .dd{left:auto;right:0}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:var(--r-s);background:transparent;color:var(--text);cursor:pointer;text-align:left}
+.opt + .opt{margin-top:2px}
+.opt.on{border-color:var(--accent);background:var(--card)}
 .opt .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .opt .badge{position:static;border:0}
 /* info a seznam */
-.info{margin-top:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);padding:0 4px}
+.info{margin-top:16px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);padding:0 4px}
 .todo{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:0 4px 0 12px}
 .row-t{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line);min-width:0;min-height:44px}
 .row-t:first-child{border-top:0}
 .row-t .tx{flex:1;min-width:0}
 .row-t .t1{font-size:14px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
-.row-t.done .t1{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.row-t.done .t1{color:var(--green);text-decoration:line-through;text-decoration-color:var(--green)}
 .row-t .t2{font-size:11px;color:var(--muted);margin-top:2px}
 .row-t .t2 .r{color:var(--red)} .row-t .t2 .g{color:var(--green)}
 .tb{display:flex;flex:none;gap:0}
@@ -54,10 +58,8 @@
 .tbtn.a.on span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .tbtn.p.on span{background:#E5484D;border-color:#E5484D;color:#fff}
 .tbtn.c.on span{background:#2FA86B;border-color:#2FA86B;color:#fff}
-.tbtn.pend span{animation:pulse 1s ease-in-out infinite}
 .tbtn[disabled]{cursor:default;opacity:.35}
 .tbtn:active span{transform:scale(.92)}
-@keyframes pulse{50%{opacity:.6}}
 @media (max-width:420px){.brand .n{font-size:15px}}
 @media (hover:hover){.tbtn:hover span{border-color:var(--accent)} .tbtn.a.on:hover span{border-color:var(--accent)} .tbtn.p.on:hover span{border-color:#E5484D}
   .tbtn.c.on:hover span{border-color:#2FA86B} .tbtn[disabled]:hover span{border-color:var(--line-2)}
@@ -77,8 +79,7 @@ window.EM_APP = "em-team";
 /*__COMMON_JS__*/
 
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-const UNDO_MS = 4000;
-const S = { user: null, data: null, project: null, block: null, pending: {} };
+const S = { user: null, data: null, project: null, block: null, dd: null, busy: {}, ver: null };
 
 // ---------------------------------------------------------------- přihlášení
 function renderLogin(msg) {
@@ -128,8 +129,9 @@ function pickDefaults() {
 }
 async function load(quiet) {
   try {
+    const vr = await api("GET", "/api/v1/team/version", undefined, { retries: 0 }).catch(() => null);
     const d = await api("GET", "/api/v1/team/data");
-    S.data = d; S.user = d.user;
+    S.data = d; S.user = d.user; S.ver = vr ? vr.v : null;
     pickDefaults(); render();
     if (!quiet) toast("Aktualizováno");
   } catch (e) {
@@ -140,16 +142,9 @@ async function load(quiet) {
 }
 const curProject = () => S.data && S.data.projects.find((p) => p.id === S.project);
 const curBlock = () => { const p = curProject(); return p && p.blocks.find((b) => b.id === S.block); };
-// stav úkolu včetně akce čekající na odeslání
-function view(t) {
-  const pend = S.pending[t.id];
-  const v = { acked: t.acked, done: !!t.completed_at, problem: !!t.problem_at, pend: pend ? pend.action : null };
-  if (pend && pend.action === "complete") { v.done = true; v.acked = true; v.problem = false; }
-  if (pend && pend.action === "problem") v.problem = true;
-  return v;
-}
+function view(t) { return { acked: !!t.acked, done: !!t.completed_at, problem: !!t.problem_at }; }
 // počet úkolů bez akceptace (splněné se nepočítají)
-function unacked(b) { return b.tasks.filter((t) => { const v = view(t); return !v.acked && !v.done; }).length; }
+function unacked(b) { return b.tasks.filter((t) => !t.acked && !t.completed_at).length; }
 const unackedP = (p) => p.blocks.reduce((a, b) => a + unacked(b), 0);
 
 // ---------------------------------------------------------------- vykreslení
@@ -158,14 +153,16 @@ function render() {
   const p = curProject(), b = curBlock();
   let body = "";
   if (!d.projects.length) {
-    body = `<div class="card"><div class="empty">Zatím nemáte přiřazený žádný projekt.<br>Až vám organizátor něco přidělí, klepněte na Aktualizovat.</div></div>`;
+    body = `<div class="card"><div class="empty">Zatím nemáte přiřazený žádný projekt.<br>Až vám organizátor něco přidělí, zobrazí se tu samo.</div></div>`;
   } else {
     const pn = unackedP(p), bn = b ? unacked(b) : 0;
     body = `<div class="pickers">
-      <button class="picker" id="pickP" ${d.projects.length > 1 ? "" : "disabled"} aria-label="Projekt">
+      <div class="pw"><button class="picker" id="pickP" ${d.projects.length > 1 ? "" : "disabled"} aria-label="Projekt" aria-expanded="${S.dd === "p"}">
         <span class="lb">Projekt</span><span class="vl">${esc(p.name)}</span>${d.projects.length > 1 ? CHEV : ""}${pn ? `<span class="badge">${pn}</span>` : ""}</button>
-      <button class="picker" id="pickB" ${p.blocks.length > 1 ? "" : "disabled"} aria-label="Blok">
+        ${S.dd === "p" ? ddList(d.projects.map((x) => ({ id: x.id, name: x.name, n: unackedP(x) })), S.project) : ""}</div>
+      <div class="pw"><button class="picker" id="pickB" ${p.blocks.length > 1 ? "" : "disabled"} aria-label="Blok" aria-expanded="${S.dd === "b"}">
         <span class="lb">Blok</span><span class="vl">${b ? esc(b.name) : "–"}</span>${p.blocks.length > 1 ? CHEV : ""}${bn ? `<span class="badge">${bn}</span>` : ""}</button>
+        ${S.dd === "b" ? ddList(p.blocks.map((x) => ({ id: x.id, name: x.name, n: unacked(x) })), S.block) : ""}</div>
     </div>`;
     if (!b) body += `<div class="card" style="margin-top:16px"><div class="empty">V tomto projektu zatím nejste v žádném bloku.</div></div>`;
     else {
@@ -175,7 +172,7 @@ function render() {
         <span><span class="k ka">A</span>akceptuji, beru na vědomí</span>
         <span><span class="k kp">!</span>mám problém</span>
         <span><span class="k kc">${ICON.check}</span>splněno</span>
-        <p>Splnění platí za celý tým u úkolu. ! a ✓ vrátit může jen organizátor.</p></div>`;
+        <p>Splnění platí za celý tým u úkolu. Druhým klepnutím značku odstraníte.</p></div>`;
     }
   }
   $("#app").innerHTML = `<header class="top"><div class="bar">
@@ -189,69 +186,80 @@ function render() {
     <footer class="foot">EventManager, created by Martin Hejhal, 2026, v${VERSION}</footer>`;
   bind();
 }
+function ddList(items, cur) {
+  return `<div class="dd" role="listbox">${items.map((x) => `<button class="opt ${x.id === cur ? "on" : ""}" data-opt="${x.id}" role="option"><span class="nm">${esc(x.name)}</span>${x.n ? `<span class="badge">${x.n}</span>` : ""}</button>`).join("")}</div>`;
+}
 
 function row(t) {
   const v = view(t);
   const meta = [];
   if (t.due_at) meta.push(esc(fmtDue(t.due_at)));
-  if (v.done) meta.push(`<span class="g">✓ ${v.pend === "complete" ? "odesílám" : esc(t.completed_by || "") + " " + esc(fmtTime(t.completed_at))}</span>`);
-  else if (v.problem) meta.push(`<span class="r">! ${v.pend === "problem" ? "odesílám" : esc(t.problem_by || "") + " " + esc(fmtTime(t.problem_at))}</span>`);
+  if (v.done) meta.push(`<span class="g">✓ ${esc(t.completed_by || "")} ${esc(fmtTime(t.completed_at))}</span>`);
+  else if (v.problem) meta.push(`<span class="r">! ${esc(t.problem_by || "")} ${esc(fmtTime(t.problem_at))}</span>`);
   return `<div class="row-t ${v.done ? "done" : ""}" data-id="${t.id}">
     <div class="tx"><div class="t1">${esc(t.content)}</div>${meta.length ? `<div class="t2">${meta.join(" · ")}</div>` : ""}</div>
     <div class="tb">
-      <button class="tbtn a ${v.acked ? "on" : ""}" data-a="ack" data-t="${t.id}" aria-label="Akceptuji" title="Akceptuji"><span>A</span></button>
-      <button class="tbtn p ${v.problem ? "on" : ""} ${v.pend === "problem" ? "pend" : ""}" data-a="problem" data-t="${t.id}" ${v.done ? "disabled" : ""} aria-label="Mám problém" title="Mám problém"><span>!</span></button>
-      <button class="tbtn c ${v.done ? "on" : ""} ${v.pend === "complete" ? "pend" : ""}" data-a="complete" data-t="${t.id}" aria-label="Splněno" title="Splněno"><span>${ICON.check}</span></button>
+      <button class="tbtn a ${v.acked ? "on" : ""}" data-a="ack" data-t="${t.id}" aria-label="Akceptuji" aria-pressed="${v.acked}"><span>A</span></button>
+      <button class="tbtn p ${v.problem ? "on" : ""}" data-a="problem" data-t="${t.id}" ${v.done ? "disabled" : ""} aria-label="Mám problém" aria-pressed="${v.problem}"><span>!</span></button>
+      <button class="tbtn c ${v.done ? "on" : ""}" data-a="complete" data-t="${t.id}" aria-label="Splněno" aria-pressed="${v.done}"><span>${ICON.check}</span></button>
     </div></div>`;
 }
 
 function bind() {
   $("#refresh").onclick = () => load(false);
   $("#settings").onclick = openSettings;
-  if ($("#pickP") && !$("#pickP").disabled) $("#pickP").onclick = () => choose("Projekt", S.data.projects.map((p) => ({ id: p.id, name: p.name, n: unackedP(p) })), S.project, (id) => { S.project = id; S.block = null; pickDefaults(); render(); });
-  if ($("#pickB") && !$("#pickB").disabled) $("#pickB").onclick = () => choose("Blok", curProject().blocks.map((b) => ({ id: b.id, name: b.name, n: unacked(b) })), S.block, (id) => { S.block = id; pickDefaults(); render(); });
+  const toggle = (k) => { S.dd = S.dd === k ? null : k; render(); };
+  if ($("#pickP") && !$("#pickP").disabled) $("#pickP").onclick = (e) => { e.stopPropagation(); toggle("p"); };
+  if ($("#pickB") && !$("#pickB").disabled) $("#pickB").onclick = (e) => { e.stopPropagation(); toggle("b"); };
+  $$("[data-opt]").forEach((o) => (o.onclick = (e) => {
+    e.stopPropagation();
+    if (S.dd === "p") { if (o.dataset.opt !== S.project) { S.project = o.dataset.opt; S.block = null; } }
+    else S.block = o.dataset.opt;
+    S.dd = null; pickDefaults(); render(); window.scrollTo(0, 0);
+  }));
   $$("[data-a]").forEach((btn) => (btn.onclick = () => tap(btn.dataset.t, btn.dataset.a)));
 }
-
-function choose(title, items, cur, onPick) {
-  modal(`<h2>${esc(title)}</h2>${items.map((x) => `<button class="opt ${x.id === cur ? "on" : ""}" data-id="${x.id}"><span class="nm">${esc(x.name)}</span>${x.n ? `<span class="badge">${x.n}</span>` : ""}</button>`).join("")}
-    <div class="row end" style="margin-top:16px"><button class="btn" data-close>Zavřít</button></div>`, (m, close) => {
-    $$(".opt", m).forEach((o) => (o.onclick = () => { close(); onPick(o.dataset.id); }));
-  });
-}
+// zavření rozbalovacího menu klepnutím mimo / Esc
+document.addEventListener("click", (e) => { if (S.dd && !e.target.closest(".pw")) { S.dd = null; render(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.dd) { S.dd = null; render(); } });
 
 // ---------------------------------------------------------------- akce
 function findTask(tid) {
   for (const p of S.data.projects) for (const b of p.blocks) for (const t of b.tasks) if (t.id === tid) return { p, t };
   return null;
 }
-function tap(tid, action) {
-  const f = findTask(tid); if (!f) return;
-  const v = view(f.t);
-  if (S.pending[tid]) { toast("Akce se právě odesílá. Zrušíte ji tlačítkem Vrátit."); return; }
-  if (action === "ack") {
-    if (v.acked) { toast("Úkol už máte akceptovaný."); return; }
-    f.t.acked = true; render();
-    send(f, "ack").catch(() => { f.t.acked = false; render(); });
-    return;
-  }
-  if (v.done) { toast("Úkol je splněný. Vrátit ho může jen organizátor."); return; }
-  if (action === "problem" && v.problem) { toast("Problém je nahlášený. Vyřeší ho organizátor."); return; }
-  const timer = setTimeout(() => commit(tid), UNDO_MS);
-  const closeToast = toast(action === "complete" ? "Splněno" : "Problém nahlášen", action === "complete" ? "ok" : "err", UNDO_MS, {
-    label: "Vrátit", fn: () => { clearTimeout(timer); delete S.pending[tid]; render(); Log.add("akce", `${action} ${tid} vráceno`); } });
-  S.pending[tid] = { action, timer, closeToast };
-  render();
+const LABEL = { ack: "akceptování", problem: "problém", complete: "splněno" };
+function confirmRemove(action, fn) {
+  modal(`<h2>Opravdu odstranit ${LABEL[action]}?</h2>
+    <p class="small muted">${action === "complete" ? "Úkol bude znovu nesplněný pro všechny v týmu." : action === "problem" ? "Hlášení problému zmizí i organizátorovi." : "Úkol bude u vás znovu neakceptovaný."}</p>
+    <div class="row end" style="margin-top:16px"><button class="btn" data-close>Zrušit</button><button class="btn danger" id="cfYes">Odstranit</button></div>`,
+  (m, close) => { $("#cfYes", m).onclick = () => { close(); fn(); }; });
 }
-async function commit(tid) {
-  const pend = S.pending[tid]; if (!pend) return;
-  const f = findTask(tid);
+function tap(tid, action) {
+  const f = findTask(tid); if (!f || S.busy[tid]) return;
+  const v = view(f.t);
+  const on = action === "ack" ? v.acked : action === "problem" ? v.problem : v.done;
+  if (on) return confirmRemove(action, () => run(f, "un" + action));
+  if (action === "problem" && v.done) { toast("Úkol je splněný."); return; }
+  run(f, action);
+}
+async function run(f, action) {
+  const t = f.t; const prev = { acked: t.acked, completed_at: t.completed_at, completed_by: t.completed_by, problem_at: t.problem_at, problem_by: t.problem_by };
+  // okamžitá odezva
+  const me = S.user.display_name, ts = new Date().toISOString();
+  if (action === "ack") t.acked = true;
+  if (action === "unack") t.acked = false;
+  if (action === "complete") Object.assign(t, { completed_at: ts, completed_by: me, problem_at: null, problem_by: null, acked: true });
+  if (action === "uncomplete") Object.assign(t, { completed_at: null, completed_by: null });
+  if (action === "problem") Object.assign(t, { problem_at: ts, problem_by: me });
+  if (action === "unproblem") Object.assign(t, { problem_at: null, problem_by: null });
+  S.busy[t.id] = true; render();
   try {
-    if (pend.action === "complete" && !f.t.acked) await send(f, "ack");
-    await send(f, pend.action);
-  } catch (e) {}
-  delete S.pending[tid];
-  render();
+    if (action === "complete" && !prev.acked) await send(f, "ack");
+    await send(f, action);
+    toast({ ack: "Akceptováno", unack: "Akceptování odstraněno", complete: "Splněno", uncomplete: "Splnění odstraněno", problem: "Problém nahlášen", unproblem: "Problém odstraněn" }[action], "ok");
+  } catch (e) { Object.assign(t, prev); }
+  delete S.busy[t.id]; render();
 }
 async function send(f, action) {
   try {
@@ -268,6 +276,18 @@ async function send(f, action) {
   }
 }
 
+// ---------------------------------------------------------------- automatická aktualizace
+async function poll() {
+  if (!S.data || document.visibilityState !== "visible" || S.dd || $(".modal-bg") || Object.keys(S.busy).length) return;
+  try {
+    const r = await api("GET", "/api/v1/team/version", undefined, { retries: 0 });
+    if (S.ver && r.v !== S.ver) { await load(true); return; }
+    S.ver = r.v;
+  } catch (e) { if (e.status === 401) renderLogin(); }
+}
+setInterval(poll, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
+
 function openSettings() {
   modal(`<h2>Nastavení</h2>
     <p class="muted small">Přihlášen(a): ${esc(S.user.display_name)}</p>
@@ -278,9 +298,6 @@ function openSettings() {
     $("#logout", m).onclick = async () => { try { await api("POST", "/api/v1/team/logout", {}, { retries: 0 }); } catch (e) {} close(); S.data = null; renderLogin(); };
   });
 }
-// při zavření stránky odeslat čekající akce
-window.addEventListener("pagehide", () => { for (const tid of Object.keys(S.pending)) { clearTimeout(S.pending[tid].timer); commit(tid); } });
-
 (async () => {
   Boot.start();
   try {

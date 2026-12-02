@@ -1,5 +1,5 @@
 import json, re, pathlib, sys
-VERSION = "1.7"
+VERSION = "2.0"
 root = pathlib.Path(__file__).parent
 src = root / "src"
 def page(name):

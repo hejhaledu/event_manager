@@ -40,9 +40,9 @@
 /* tým */
 .member{padding:8px 0;border-top:1px solid var(--line);min-width:0}
 .member:first-child{border-top:0}
-.member .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.member .top{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
 .member .nm{flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere}
-.member .act{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--muted)}
+.member .act{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--muted)}
 .member .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
 .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.15em;color:var(--accent)}
 .member .line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:4px}
@@ -61,7 +61,14 @@
 .task:first-child{border-top:0}
 .task .main{flex:1;min-width:0}
 .task .txt{overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px;line-height:1.35;padding:10px 0;cursor:pointer}
-.task.done .txt{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.task.done .txt{color:var(--green);text-decoration:line-through;text-decoration-color:var(--green)}
+.dots{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-6px 0 8px}
+.dot-a{width:8px;height:8px;border-radius:50%;background:#F29D38;flex:none}
+.dot-a.ok{background:var(--green)}
+.seen-warn{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#E5484D;color:#fff;font-size:10px;font-weight:800;margin-right:4px;line-height:1}
+.bmem{margin:2px 0 4px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.bgrid + .card,.bgrid + .row,.split + .card{margin-top:16px}
+.addrow{margin-bottom:4px}
 .task .meta{flex-wrap:wrap;gap:8px;margin:0 0 8px;align-items:center}
 .task .meta .names{flex-basis:100%;margin-top:0}
 .task .edit{margin-top:12px;padding:16px;background:#0A0C33;border:1px solid var(--line);border-radius:var(--r-s)}
@@ -126,6 +133,7 @@ async function refreshAll() { await Promise.all([loadProjects(), S.pid ? loadPro
 // zápis do projektu: po jednom, s revizí, po úspěchu načte aktuální stav
 function mut(method, path, body, okMsg) {
   const run = async () => {
+    S.inflight = (S.inflight || 0) + 1;
     const base = S.P ? S.P.project.draft_revision : null;
     let url = "/api/v1/admin" + path;
     if (method === "DELETE") url += (url.includes("?") ? "&" : "?") + "base=" + base;
@@ -140,6 +148,7 @@ function mut(method, path, body, okMsg) {
       throw e;
     } finally {
       try { await Promise.all([S.pid ? loadProject() : null, loadProjects()]); } catch (e) { Log.add("načtení", e.message, true); }
+      S.inflight--;
       render();
     }
   };
@@ -310,7 +319,7 @@ function seenTag(m) {
 function teamCard() {
   const P = S.P;
   const userMap = Object.fromEntries(S.users.map((u) => [u.id, u]));
-  const members = [...P.members].sort((a, b) => (b.manager_level ? 1 : 0) - (a.manager_level ? 1 : 0) || a.display_name.localeCompare(b.display_name, "cs"));
+  const members = [...P.members].sort((a, b) => a.display_name.localeCompare(b.display_name, "cs") || a.user_id.localeCompare(b.user_id)); // pevné pořadí – řádky se po změně nepřehazují
   const editable = can("full");
   const teamN = P.members.filter((m) => m.is_team_member).length;
   let h = `<div class="card"><div class="card-head"><h3 class="title">Tým a oprávnění</h3><span class="tag">${teamN} ${plural(teamN, "člen", "členové", "členů")}</span></div>`;
@@ -321,9 +330,8 @@ function teamCard() {
     return `<div class="member" data-u="${m.user_id}">
       <div class="top"><div class="nm">${esc(m.display_name)}${m.active ? "" : ' <span class="tag red">neaktivní</span>'}</div>
         ${S.isAdmin && u.access_code ? `<span class="code" title="Kód pro Team">${esc(u.access_code)}</span>` : ""}
-        ${seenTag(m)}
         ${S.isAdmin ? `<button class="icon-btn ${open ? "on" : ""}" data-pset="${m.user_id}" title="Údaje člověka" aria-label="Údaje člověka">${ICON.gear}</button>` : ""}</div>
-      <div class="line"><div class="act"><span>Naposledy otevřel(a): ${m.last_seen_at ? esc(fmtTime(m.last_seen_at)) : "nikdy"}</span><span>Přihlášení kódem: ${m.last_login_at ? esc(fmtTime(m.last_login_at)) : "nikdy"}</span></div>
+      <div class="line"><div class="act">${seenTag(m)}<span>Naposledy otevřel(a): ${m.last_seen_at ? esc(fmtTime(m.last_seen_at)) : "nikdy"}</span><span>Přihlášení kódem: ${m.last_login_at ? esc(fmtTime(m.last_login_at)) : "nikdy"}</span></div>
       ${editable ? `<div class="ctl">
         <label class="switch"><input type="checkbox" data-team="${m.user_id}" ${m.is_team_member ? "checked" : ""}><span class="sl"></span>Člen týmu</label>
         ${S.isAdmin ? `<div class="seg" data-lvl="${m.user_id}">${[["", "Není vedoucí"], ["read", "Čtení"], ["edit", "Editace"], ["full", "Plná"]].map(([k, l]) =>
@@ -476,8 +484,8 @@ function blockCard(b, st, names) {
   const team = tasks.filter((t) => t.visibility === "team"), internal = tasks.filter((t) => t.visibility === "admin");
   const rem = tasks.filter((t) => !(st[t.id] && st[t.id].completed_at)).length;
   const editable = can("edit");
-  const det = `<p class="tiny muted" style="margin:0">${b.members.length ? b.members.map((u) => esc(names[u] || "?")).join(", ") : "Blok nemá členy"}</p>
-    ${b.team_instructions ? `<div class="instr pre" style="margin-top:8px"><div class="label" style="margin-bottom:4px">Týmové instrukce</div>${esc(b.team_instructions)}</div>` : ""}
+  const memLine = `<p class="bmem">${b.members.length ? b.members.map((u) => esc(names[u] || "?")).join(", ") : "Blok nemá členy"}</p>`;
+  const det = `${b.team_instructions ? `<div class="instr pre" style="margin-top:8px"><div class="label" style="margin-bottom:4px">Týmové instrukce</div>${esc(b.team_instructions)}</div>` : ""}
     ${b.admin_notes ? `<div class="instr internal pre" style="margin-top:8px"><div class="label" style="margin-bottom:4px">Interní poznámky</div>${esc(b.admin_notes)}</div>` : ""}`;
   let h = `<div class="card block" data-id="${b.id}">
     <div class="bhead"><div class="card-head">
@@ -485,7 +493,7 @@ function blockCard(b, st, names) {
       <h3 class="title" data-bdet="${b.id}" title="Detail bloku">${esc(b.name)}</h3>
       <span class="tag ${rem ? "" : "green"}">${tasks.length ? (rem ? `zbývá ${rem}` : "hotovo") : "0 úkolů"}</span>
       ${editable ? `<button class="icon-btn ${ob ? "on" : ""}" data-bset="${b.id}" title="Nastavení bloku" aria-label="Nastavení bloku">${ICON.gear}</button>` : ""}
-    </div>${ob && editable ? "" : `<div class="bdet ${S.open.bdet[b.id] ? "show" : ""}">${det}</div>`}</div>`;
+    </div>${memLine}${ob && editable || !det.trim() ? "" : `<div class="bdet ${S.open.bdet[b.id] ? "show" : ""}">${det}</div>`}</div>`;
   if (ob && editable) {
     const tm = S.P.members.filter((m) => m.is_team_member);
     h += `<div class="sep"></div><div class="stack">
@@ -514,27 +522,30 @@ function taskRow(t, s, names, b) {
   const editable = can("edit");
   const done = !!(s && s.completed_at);
   const pub = S.P.published[t.id];
-  const meta = [];
-  if (t.due_at) meta.push(`<span class="tag">${ICON.clock}${esc(fmtDue(t.due_at))}</span>`);
-  if (t.visibility === "team") {
-    meta.push(`<button class="tag linkbtn" data-tnames="${t.id}" title="Přiřazení lidé">${ICON.person}${t.members.length}</button>`);
-    if (pub) {
-      const ackSet = new Set(S.P.acks.filter((a) => a.task_id === t.id && a.content_revision === pub.content_revision).map((a) => a.user_id));
-      const n = pub.members.filter((u) => ackSet.has(u)).length;
-      meta.push(`<button class="tag linkbtn ${n === pub.members.length ? "green" : "amber"}" data-tacks="${t.id}">A ${n}/${pub.members.length}</button>`);
-    }
-  }
-  if (!pub) meta.push(`<span class="tag amber">Nepublikováno</span>`);
-  else if (pub.content_revision !== t.content_revision) meta.push(`<span class="tag amber">Nové znění čeká na publikaci</span>`);
-  if (done) meta.push(`<span class="tag green">${ICON.check}${esc(names[s.completed_by] || "Správce")} ${esc(fmtTime(s.completed_at))}</span>`);
-  if (s && s.problem_at && !done) meta.push(`<span class="tag red">${ICON.flag}Problém · ${esc(names[s.problem_by] || "?")} ${esc(fmtTime(s.problem_at))}</span>${editable ? `<button class="btn small" data-resolve="${t.id}">Vyřešeno</button>` : ""}`);
-  let extra = "", names2 = "";
-  if (S.open.names[t.id]) names2 += `<div class="names">Přiřazeno: ${t.members.length ? t.members.map((u) => esc(names[u] || "?")).join(", ") : "nikomu"}</div>`;
-  if (S.open.acks[t.id] && pub) {
+  // tečky akceptace: jedna za každého, kdo úkol vidí (publikované přiřazení)
+  let dots = "", warn = "", ackLine = "";
+  if (t.visibility === "team" && pub && pub.members.length) {
     const ackSet = new Set(S.P.acks.filter((a) => a.task_id === t.id && a.content_revision === pub.content_revision).map((a) => a.user_id));
-    const miss = pub.members.filter((u) => !ackSet.has(u));
-    names2 += `<div class="names">${miss.length ? "Neakceptovali: " + miss.map((u) => esc(names[u] || "?")).join(", ") : "Všichni akceptovali."}</div>`;
+    const seen = new Set(S.P.views.filter((v) => v.seen_revision >= pub.published_in).map((v) => v.user_id)); // viděl současné znění úkolu
+    const acked = pub.members.filter((u) => ackSet.has(u)), notAcked = pub.members.filter((u) => !ackSet.has(u));
+    const seenNot = notAcked.filter((u) => seen.has(u));
+    if (seenNot.length) warn = `<span class="seen-warn" title="Viděli, ale neakceptovali: ${esc(seenNot.map((u) => names[u] || "?").join(", "))}">!</span>`;
+    dots = `<div class="dots" title="Akceptovali ${acked.length} z ${pub.members.length}">${warn}${pub.members.map((u) => `<span class="dot-a ${ackSet.has(u) ? "ok" : ""}"></span>`).join("")}</div>`;
+    ackLine = `<div class="names">${acked.length ? "Akceptovali: " + acked.map((u) => esc(names[u] || "?")).join(", ") : "Zatím nikdo neakceptoval."}${notAcked.length && acked.length ? "<br>Neakceptovali: " + notAcked.map((u) => esc(names[u] || "?") + (seen.has(u) ? " (viděl/a)" : "")).join(", ") : ""}</div>`;
   }
+  const meta = [];
+  let names2 = "";
+  if (done) {
+    meta.push(`<span class="tag green">${ICON.check}${esc(names[s.completed_by] || "Správce")} · ${esc(fmtTime(s.completed_at))}</span>`);
+  } else {
+    if (t.due_at) meta.push(`<span class="tag">${ICON.clock}${esc(fmtDue(t.due_at))}</span>`);
+    if (t.visibility === "team") meta.push(`<span class="tag" title="Přiřazení lidé">${ICON.person}${t.members.length}</span>`);
+    if (!pub) meta.push(`<span class="tag amber">Nepublikováno</span>`);
+    else if (pub.content_revision !== t.content_revision) meta.push(`<span class="tag amber">Nové znění čeká na publikaci</span>`);
+    if (s && s.problem_at) meta.push(`<span class="tag red">${ICON.flag}Problém · ${esc(names[s.problem_by] || "?")} ${esc(fmtTime(s.problem_at))}</span>${editable ? `<button class="btn small" data-resolve="${t.id}">Vyřešeno</button>` : ""}`);
+    names2 = ackLine;
+  }
+  let extra = "";
   if (S.open.task[t.id] && editable) {
     const [d, tm] = (t.due_at || "").split("T");
     extra += `<div class="edit stack" data-tedit="${t.id}">
@@ -552,7 +563,7 @@ function taskRow(t, s, names, b) {
   return `<div class="task ${done ? "done" : ""}" data-id="${t.id}">
     ${editable ? `<button class="grip" data-tgrip aria-label="Přesunout úkol">${ICON.grip}</button>` : ""}
     <button class="done-sq ${done ? "on" : ""}" data-done="${t.id}" ${editable ? "" : "disabled"} title="${done ? "Znovu otevřít" : "Splnit"}" aria-label="${done ? "Znovu otevřít" : "Splnit"}"><span>${ICON.check}</span></button>
-    <div class="main"><div class="txt" data-tdet="${t.id}" title="Detail úkolu">${!done && s && s.problem_at ? `<span class="pf" title="Problém">${ICON.flag}</span>` : ""}${!pub || pub.content_revision !== t.content_revision ? `<span class="ud" title="Čeká na publikaci"></span>` : ""}${esc(t.content)}</div>${meta.length || names2 ? `<div class="meta ${S.open.tdet[t.id] ? "show" : ""}">${meta.join("")}${names2}</div>` : ""}${extra}</div>
+    <div class="main"><div class="txt" data-tdet="${t.id}">${!done && s && s.problem_at ? `<span class="pf" title="Problém">${ICON.flag}</span>` : ""}${!pub || pub.content_revision !== t.content_revision ? `<span class="ud" title="Čeká na publikaci"></span>` : ""}${esc(t.content)}</div>${dots}${meta.length || names2 ? `<div class="meta ${S.open.tdet[t.id] ? "show" : ""}">${meta.join("")}${names2}</div>` : ""}${extra}</div>
     ${editable ? `<button class="icon-btn ${S.open.task[t.id] ? "on" : ""}" data-tset="${t.id}" title="Upravit úkol" aria-label="Upravit úkol">${ICON.gear}</button>` : ""}
   </div>`;
 }
@@ -786,6 +797,24 @@ function renderSetup() {
   $("#sGo").onclick = go;
   $("#sName").onkeydown = (e) => { if (e.key === "Enter") go(); };
 }
+// automatická aktualizace (reakce týmu) – jen když se nic neupravuje
+function idle() {
+  if (document.visibilityState !== "visible" || !S.me || !S.pid || S.sync || S.inflight) return false;
+  if ($(".modal-bg") || $(".dragging") || $(".task:hover") || $(".bhead:hover")) return false;
+  const ae = document.activeElement; if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return false;
+  const o = S.open, any = (m) => Object.values(m).some(Boolean);
+  return !(any(o.task) || any(o.block) || any(o.person) || o.newBlock || o.newPerson || o.projMenu);
+}
+async function autoRefresh() {
+  if (!idle() || S.view === "settings") return;
+  try {
+    const before = JSON.stringify([S.P, S.projects]);
+    await Promise.all([loadProject(), loadProjects()]);
+    if (JSON.stringify([S.P, S.projects]) !== before && idle()) render();
+  } catch (e) { Log.add("aktualizace", e.message, true); }
+}
+setInterval(autoRefresh, 20000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoRefresh(); });
 window.onAuthLost = () => { if (S.me) { S.me = null; renderLogin("Přihlášení skončilo. Zadejte kód znovu."); } };
 let routeBound = false;
 async function startApp() {
